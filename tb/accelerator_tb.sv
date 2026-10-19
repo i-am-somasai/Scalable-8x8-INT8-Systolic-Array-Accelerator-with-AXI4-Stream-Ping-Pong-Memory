@@ -43,17 +43,32 @@ module accelerator_tb;
     
     int fd_out;
 
-    // Covergroup for protocol analysis and functional coverage (Unsupported in Verilator)
+    // Functional coverage properties (Supported by Verilator --coverage)
 `ifndef __ICARUS__
-    covergroup cg_axi_fsm @(posedge clk);
-        option.per_instance = 1;
-        cp_valid: coverpoint s_axis_tvalid;
-        cp_ready: coverpoint s_axis_tready;
-        cp_last:  coverpoint s_axis_tlast;
-        cross cp_valid, cp_ready;
-        cross cp_valid, cp_last;
-    endgroup
-    cg_axi_fsm cg_inst = new();
+    property cov_axi_valid;
+        @(posedge clk) s_axis_tvalid;
+    endproperty
+    cover property (cov_axi_valid);
+
+    property cov_axi_ready;
+        @(posedge clk) s_axis_tready;
+    endproperty
+    cover property (cov_axi_ready);
+
+    property cov_axi_last;
+        @(posedge clk) s_axis_tlast;
+    endproperty
+    cover property (cov_axi_last);
+
+    property cov_axi_transfer;
+        @(posedge clk) (s_axis_tvalid && s_axis_tready);
+    endproperty
+    cover property (cov_axi_transfer);
+    
+    property cov_axi_stall;
+        @(posedge clk) (s_axis_tvalid && !s_axis_tready);
+    endproperty
+    cover property (cov_axi_stall);
 `endif
 
     initial begin

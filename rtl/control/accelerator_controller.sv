@@ -149,6 +149,7 @@ module accelerator_controller #(
     // ----------------------------------------------------
     // SystemVerilog Assertions (Controller FSM)
     // ----------------------------------------------------
+    // synthesis translate_off
 `ifndef __ICARUS__
     property p_array_clear;
         @(posedge clk) disable iff (rst)
@@ -156,5 +157,6 @@ module accelerator_controller #(
     endproperty
     assert property (p_array_clear) else $error("FSM Violation: array_clear not asserted in INIT");
 `endif
+    // synthesis translate_on
 
 endmodule

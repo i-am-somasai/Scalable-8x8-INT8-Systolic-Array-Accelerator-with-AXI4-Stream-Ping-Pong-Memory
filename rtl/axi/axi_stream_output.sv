@@ -88,20 +88,20 @@ module axi_stream_output #(
     // ----------------------------------------------------
     // SystemVerilog Assertions (AXI4-Stream Protocol)
     // ----------------------------------------------------
+    // synthesis translate_off
 `ifndef __ICARUS__
-    // AXI protocol: TDATA must remain stable when TVALID is asserted but TREADY is low
-    property p_m_tdata_stable;
+    property p_tdata_stable;
         @(posedge clk) disable iff (rst)
         (m_axis_tvalid && !m_axis_tready) |=> ($stable(m_axis_tdata) && m_axis_tvalid);
     endproperty
-    assert property (p_m_tdata_stable) else $error("AXI Output Protocol Violation: TDATA changed while stalled");
-
-    // AXI protocol: TLAST must remain stable when TVALID is asserted but TREADY is low
-    property p_m_tlast_stable;
+    assert property (p_tdata_stable) else $error("AXI Output Violation: TDATA changed while stalled");
+    
+    property p_tlast_stable;
         @(posedge clk) disable iff (rst)
         (m_axis_tvalid && !m_axis_tready) |=> ($stable(m_axis_tlast));
     endproperty
-    assert property (p_m_tlast_stable) else $error("AXI Output Protocol Violation: TLAST changed while stalled");
+    assert property (p_tlast_stable) else $error("AXI Output Violation: TLAST changed while stalled");
 `endif
+    // synthesis translate_on
 
 endmodule

@@ -76,6 +76,7 @@ module systolic_pe #(
             end
         end
         
+        // synthesis translate_off
         // Debug X propagation
         if (en) begin
             if ($isunknown(a_in) || $isunknown(b_in)) begin
@@ -86,6 +87,7 @@ module systolic_pe #(
         if ($isunknown(acc_out)) begin
             $display("Time %0t: PE acc_out became X! rst=%b, clear=%b, drain=%b, en=%b, acc_in=%x, product_ext=%x", $time, rst, clear, drain, en, acc_in, product_ext);
         end
+        // synthesis translate_on
     end
 
 endmodule

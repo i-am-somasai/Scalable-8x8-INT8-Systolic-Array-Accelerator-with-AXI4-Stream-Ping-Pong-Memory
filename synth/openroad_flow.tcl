@@ -9,9 +9,9 @@ set DESIGN_NAME "systolic_accelerator_top"
 puts "Starting OpenROAD physical design flow for $DESIGN_NAME"
 
 # 1. Read libraries and technology files
-set tech_lef "/usr/share/pdk/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef"
-set cell_lef "/usr/share/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"
-set lib_file "/usr/share/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
+set tech_lef "/home/somasai/.ciel/ciel/sky130/versions/0fe599b2afb6708d281543108caf8310912f54af/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef"
+set cell_lef "/home/somasai/.ciel/ciel/sky130/versions/0fe599b2afb6708d281543108caf8310912f54af/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"
+set lib_file "/home/somasai/.ciel/ciel/sky130/versions/0fe599b2afb6708d281543108caf8310912f54af/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
 
 if {[file exists $tech_lef] && [file exists $cell_lef]} {
     read_lef $tech_lef
@@ -52,6 +52,7 @@ clock_tree_synthesis -root_buf sky130_fd_sc_hd__clkbuf_1 -buf_list sky130_fd_sc_
 detailed_placement
 
 # 8. Routing
+set_routing_layers -signal met1-met5 -clock met3-met5
 global_route
 detailed_route
 

@@ -1,0 +1,47 @@
+name: SystemVerilog CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Install Verilator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator
+          
+      - name: Run Linting
+        run: make lint
+
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Install Icarus Verilog and Python
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog python3 python3-numpy
+          
+      - name: Run Simulation
+        run: make sim
+
+  synthesize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Install Yosys
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys
+          
+      - name: Run Synthesis
+        run: make synth

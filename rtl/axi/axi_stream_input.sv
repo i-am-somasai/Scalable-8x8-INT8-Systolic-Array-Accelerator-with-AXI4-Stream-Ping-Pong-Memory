@@ -121,6 +121,7 @@ module axi_stream_input #(
     // ----------------------------------------------------
     // SystemVerilog Assertions (AXI4-Stream Protocol)
     // ----------------------------------------------------
+    // synthesis translate_off
 `ifndef __ICARUS__
     // AXI protocol: TDATA must remain stable when TVALID is asserted but TREADY is low
     property p_tdata_stable;
@@ -136,5 +137,5 @@ module axi_stream_input #(
     endproperty
     assert property (p_tlast_stable) else $error("AXI Protocol Violation: TLAST changed while TVALID=1 and TREADY=0");
 `endif
-
+    // synthesis translate_on
 endmodule

@@ -1,0 +1,24 @@
+{
+    "DESIGN_NAME": "systolic_accelerator_top",
+    "VERILOG_FILES": [
+        "dir::rtl/pe/systolic_pe.sv",
+        "dir::rtl/array/systolic_array.sv",
+        "dir::rtl/memory/ping_pong_buffer.sv",
+        "dir::rtl/memory/buffer_controller.sv",
+        "dir::rtl/control/array_feeder.sv",
+        "dir::rtl/control/accelerator_controller.sv",
+        "dir::rtl/axi/axi_stream_input.sv",
+        "dir::rtl/axi/axi_stream_output.sv",
+        "dir::rtl/top/systolic_accelerator_top.sv"
+    ],
+    "CLOCK_PORT": "clk",
+    "CLOCK_PERIOD": 10.0,
+    "FP_SIZING": "absolute",
+    "DIE_AREA": "0 0 1500 1500",
+    "CORE_AREA": "10 10 1490 1490",
+    "PL_TARGET_DENSITY": 0.65,
+    "FP_PDN_MULTILAYER": true,
+    "DIODE_INSERTION_STRATEGY": 4,
+    "ROUTING_CORES": 4,
+    "RUN_LINTER": false
+}
