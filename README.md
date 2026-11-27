@@ -96,15 +96,15 @@ bash scripts/regress.sh
 ├── synth/
 │   ├── constraints.sdc           # 100 MHz (10 ns) SDC constraints
 │   ├── synth.tcl                 # Yosys SKY130 synthesis (resolves $PDK_ROOT / ~/.volare)
-│   ├── sta.tcl                   # OpenSTA timing script (unexecuted)
-│   └── openroad_flow.tcl         # OpenROAD P&R template (unexecuted)
+│   ├── sta.tcl                   # Pre-route OpenSTA diagnostic script (SKY130 tt)
+│   └── openroad_flow.tcl         # Executable SKY130 OpenROAD P&R + OpenRCX flow
 ├── scripts/
 │   ├── regress.sh                # Icarus + Verilator (--assert --coverage) regression
 │   ├── extract_ppa.py            # PPA report parser
 │   └── debug/                    # Archived bring-up & VCD inspection scripts
 ├── docs/                         # Detailed architecture, verification, and ASIC docs
-├── reports/                      # Placeholder directory for STA/OpenROAD reports
-└── openroad/                     # Placeholder directory for P&R DEF/Verilog outputs
+├── reports/                      # Generated STA/OpenROAD text reports
+└── openroad/                     # Generated P&R DEF/Verilog/SPEF outputs (gitignored)
 ```
 
 ---
