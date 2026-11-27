@@ -53,8 +53,16 @@ abc -liberty $lib_file
 # Clean up
 opt_clean -purge
 
-# Write output netlist and area statistics
+# Write output netlist and strip structural 'signed' keywords for OpenSTA/OpenROAD compatibility
 write_verilog -noattr synth_netlist.v
+set fh [open "synth_netlist.v" r]
+set net_txt [read $fh]
+close $fh
+regsub -all {\m(wire|input|output) signed } $net_txt {\1 } net_txt
+set fh [open "synth_netlist.v" w]
+puts -nonewline $fh $net_txt
+close $fh
+
 stat -liberty $lib_file
 
 puts "Synthesis completed."
