@@ -1,6 +1,33 @@
 # Yosys synthesis script for SKY130 PDK
 yosys -import
 
+proc resolve_sky130_pdk {} {
+    if {[info exists ::env(PDK_ROOT)] && $::env(PDK_ROOT) ne ""} {
+        set cand "$::env(PDK_ROOT)/sky130A"
+        if {[file isdirectory $cand]} { return $cand }
+        if {[file isdirectory $::env(PDK_ROOT)]} { return $::env(PDK_ROOT) }
+    }
+    set volare_dirs [glob -nocomplain "$::env(HOME)/.volare/volare/sky130/versions/*/sky130A"]
+    if {[llength $volare_dirs] > 0} {
+        return [lindex [lsort $volare_dirs] end]
+    }
+    set ciel_dirs [glob -nocomplain "$::env(HOME)/.ciel/ciel/sky130/versions/*/sky130A"]
+    if {[llength $ciel_dirs] > 0} {
+        return [lindex [lsort $ciel_dirs] end]
+    }
+    if {[file isdirectory "/usr/share/pdk/sky130A"]} {
+        return "/usr/share/pdk/sky130A"
+    }
+    return ""
+}
+
+set pdk_dir [resolve_sky130_pdk]
+set lib_file "$pdk_dir/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
+if {$pdk_dir eq "" || ![file exists $lib_file]} {
+    puts stderr "ERROR: SKY130 liberty file not found. Set PDK_ROOT or install sky130A via volare."
+    exit 1
+}
+
 # Read all RTL files
 read_verilog -sv rtl/pe/systolic_pe.sv
 read_verilog -sv rtl/array/systolic_array.sv
@@ -19,15 +46,15 @@ hierarchy -check -top systolic_accelerator_top
 synth -top systolic_accelerator_top
 
 # Map to sky130 cells
-read_liberty -lib /home/somasai/.ciel/ciel/sky130/versions/0fe599b2afb6708d281543108caf8310912f54af/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
-dfflibmap -liberty /home/somasai/.ciel/ciel/sky130/versions/0fe599b2afb6708d281543108caf8310912f54af/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
-abc -liberty /home/somasai/.ciel/ciel/sky130/versions/0fe599b2afb6708d281543108caf8310912f54af/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+read_liberty -lib $lib_file
+dfflibmap -liberty $lib_file
+abc -liberty $lib_file
 
 # Clean up
 opt_clean -purge
 
-# Write output netlist
+# Write output netlist and area statistics
 write_verilog -noattr synth_netlist.v
-stat
+stat -liberty $lib_file
 
 puts "Synthesis completed."
