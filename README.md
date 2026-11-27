@@ -65,6 +65,32 @@ bash scripts/regress.sh
 
 ---
 
+## Reproduce synthesis and P&R
+
+**Required tools and PDK:**
+- `yosys` (tested with `0.71+77` from OSS CAD Suite)
+- `openroad` `v2.0-17598` (via `source ~/tools/environment` or any OpenROAD `v2.0-17598` install), plus optional `sta` (`OpenSTA 2.6.0`)
+- SKY130A PDK (`sky130_fd_sc_hd` `.lib`/`.lef`/`.tlef` and `rules.openrcx.sky130A.nom.magic`) in `$PDK_ROOT` or `~/.volare` (resolved automatically by `synth/synth.tcl`, `synth/sta.tcl`, and `synth/openroad_flow.tcl`)
+
+**Commands:**
+```bash
+# 1. Synthesize RTL to SKY130 gate-level netlist (~2 s)
+make synth
+
+# 2. Optional pre-route OpenSTA diagnostic (<1 s, unbuffered netlist)
+sta synth/sta.tcl
+
+# 3. Run full OpenROAD P&R + OpenRCX extraction + post-route STA (~49 min)
+source ~/tools/environment   # or any OpenROAD v2.0-17598 install
+openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
+```
+
+**Expected runtime & outputs:**
+- **Runtime:** `~2 s` for `make synth`, `<1 s` for `sta synth/sta.tcl`, and `~49 min` (`48m53s` measured) for `openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl` (capped at `4` threads for `6.6 GiB` RAM hosts; `~3.38 GiB` peak memory during detailed route).
+- **Outputs:** `synth_netlist.v` (gitignored); post-route timing/power/DRC reports in `reports/openroad_*.rpt` (and optional pre-route diagnostic reports in `reports/sta_*.rpt`); routed DEF, gate-level Verilog, and extracted SPEF in `openroad/route.def`, `openroad/route.v`, and `openroad/route.spef` (gitignored).
+
+---
+
 ## Repository Structure
 
 ```text
