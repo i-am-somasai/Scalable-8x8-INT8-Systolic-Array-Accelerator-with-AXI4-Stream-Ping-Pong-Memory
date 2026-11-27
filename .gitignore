@@ -1,3 +1,22 @@
-runs/
-synth/
-config.json
+# Simulation & Verilator artifacts
+obj_dir/
+obj_dir_*/
+*.vvp
+*.vcd
+a.out
+sim.log
+coverage.dat
+coverage_ann/
+
+# Synthesis & Physical Design outputs
+synth_netlist.v
+synthesis_output.v
+reports/*.rpt
+openroad/*.def
+openroad/*.v
+openroad/*.odb
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
