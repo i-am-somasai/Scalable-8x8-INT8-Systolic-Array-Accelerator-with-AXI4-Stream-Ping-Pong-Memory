@@ -12,6 +12,7 @@ coverage_ann/
 synth_netlist.v
 synthesis_output.v
 reports/*.rpt
+!reports/openroad_*.rpt
 openroad/*.def
 openroad/*.v
 openroad/*.odb

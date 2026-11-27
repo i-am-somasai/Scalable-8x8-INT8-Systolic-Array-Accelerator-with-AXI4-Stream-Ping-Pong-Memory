@@ -1,0 +1,110 @@
+=== STAGE 0: Read PDK, Netlist & SDC ===
+STAGE 0 PASS: Design linked and constrained.
+=== STAGE 1: Floorplan & Tracks ===
+Design area 592695 u^2 45% utilization.
+STAGE 1 PASS: Floorplan initialized.
+=== STAGE 2: Pin Placement ===
+STAGE 2 PASS: Pins placed.
+=== STAGE 3: Tap Cells & Endcaps ===
+STAGE 3 PASS: Tap cells inserted.
+=== STAGE 4: Power Delivery Network (PDN) ===
+STAGE 4 PASS: PDN generated.
+=== STAGE 5: Tie Cells, Design Repair & Global/Detailed Placement ===
+[INFO GPL-0106] Timing-driven: worst slack 1.13e-09
+[INFO GPL-0106] Timing-driven: worst slack -5.9e-10
+[INFO GPL-0106] Timing-driven: worst slack -4.4e-11
+[INFO GPL-0106] Timing-driven: worst slack 4.02e-10
+[INFO GPL-0106] Timing-driven: worst slack 5.7e-10
+[INFO GPL-0106] Timing-driven: worst slack 6.73e-10
+Design area 646573 u^2 49% utilization.
+wns 0.00
+worst slack -0.08
+STAGE 5 PASS: Placement complete.
+=== STAGE 6: Clock Tree Synthesis (CTS) & Post-CTS Repair ===
+Design area 670131 u^2 51% utilization.
+wns 0.00
+worst slack -0.00
+STAGE 6 PASS: CTS and timing repair complete.
+=== STAGE 7: Global & Detailed Routing ===
+[INFO GRT-0197] Via related to pin nodes: 365885
+[INFO GRT-0096] Final congestion report:
+wns 0.00
+worst slack 0.00
+Die area:                 ( 0 0 ) ( 1167650 1167650 )
+Total wire length = 1763177 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 897944 um.
+Total wire length on LAYER met2 = 809414 um.
+Total wire length on LAYER met3 = 41120 um.
+Total wire length on LAYER met4 = 14697 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 496223.
+Total wire length = 1741383 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 886288 um.
+Total wire length on LAYER met2 = 797940 um.
+Total wire length on LAYER met3 = 42606 um.
+Total wire length on LAYER met4 = 14548 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 491396.
+Total wire length = 1736453 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 882719 um.
+Total wire length on LAYER met2 = 796431 um.
+Total wire length on LAYER met3 = 43027 um.
+Total wire length on LAYER met4 = 14275 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 490719.
+Total wire length = 1731225 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 830846 um.
+Total wire length on LAYER met2 = 794710 um.
+Total wire length on LAYER met3 = 89810 um.
+Total wire length on LAYER met4 = 15858 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 498260.
+Total wire length = 1730856 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 828464 um.
+Total wire length on LAYER met2 = 794547 um.
+Total wire length on LAYER met3 = 91892 um.
+Total wire length on LAYER met4 = 15952 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 498396.
+Total wire length = 1730810 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 828354 um.
+Total wire length on LAYER met2 = 794517 um.
+Total wire length on LAYER met3 = 91964 um.
+Total wire length on LAYER met4 = 15974 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 498386.
+[INFO DRT-0199]   Number of violations = 0.
+Total wire length = 1730810 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 828357 um.
+Total wire length on LAYER met2 = 794514 um.
+Total wire length on LAYER met3 = 91964 um.
+Total wire length on LAYER met4 = 15974 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 498385.
+Total wire length = 1730810 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 828357 um.
+Total wire length on LAYER met2 = 794514 um.
+Total wire length on LAYER met3 = 91964 um.
+Total wire length on LAYER met4 = 15974 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 498385.
+STAGE 7 PASS: Detailed routing complete.
+=== STAGE 8: Parasitic Extraction & Final Post-Route STA ===
+[INFO RCX-0045] Extract 71870 nets, 352366 rsegs, 352366 caps, 581606 ccs
+Design area 670131 u^2 51% utilization.
+wns 0.00
+tns 0.00
+worst slack 0.29
+worst slack 0.00
+STAGE 8 PASS: OpenROAD P&R and post-route extraction complete.
+real	48m52.927s
+user	180m47.766s
+sys	2m5.358s

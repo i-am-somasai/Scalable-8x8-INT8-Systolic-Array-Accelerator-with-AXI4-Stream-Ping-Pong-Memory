@@ -1,0 +1,123 @@
+=== systolic_accelerator_top ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+       42        - wires
+     1125        - wire bits
+       41        - public wires
+     1124        - public wire bits
+       10        - ports
+      328        - port bits
+      130  827.043 cells
+      128  800.768   sky130_fd_sc_hd__and2_0
+        1   20.019   sky130_fd_sc_hd__dfxtp_1
+        1    6.256   sky130_fd_sc_hd__lpflow_isobufsrc_1
+        9        - submodules
+        2        -   $paramod$6c350638da170aad0a2ba213e65d78141616da40\ping_pong_buffer
+        1        -   $paramod$bac83f2c55ea50e435cc5bb018c3c16c1386f11c\axi_stream_input
+        1        -   $paramod$c7aaff786dc7cc0a322fa43c5b54605be9a13025\accelerator_controller
+        2        -   $paramod$d427e3e4a66cc658d81110fc4d58f67dc493aa96\array_feeder
+        1        -   $paramod$e408c07c0b8d395284daf9ff73e7508905b514b8\systolic_array
+        1        -   $paramod\axi_stream_output\M_AXIS_DATA_WIDTH=s32'00000000000000000000000100000000
+        1        -   buffer_controller
+
+   Chip area for module '\systolic_accelerator_top': 827.043200
+     of which used for sequential elements: 20.019200 (2.42%)
+
+=== design hierarchy ===
+
+        +----------Count including submodules.
+        |        +-Area including submodules.
+        |        | 
+    69793 5.93E+05 systolic_accelerator_top
+     1547 3.99E+04 $paramod$6c350638da170aad0a2ba213e65d78141616da40\ping_pong_buffer
+       29  266.506 $paramod$bac83f2c55ea50e435cc5bb018c3c16c1386f11c\axi_stream_input
+       64   510.49 $paramod$c7aaff786dc7cc0a322fa43c5b54605be9a13025\accelerator_controller
+      672 7.57E+03 $paramod$d427e3e4a66cc658d81110fc4d58f67dc493aa96\array_feeder
+      985 7.45E+03   $paramod$8392c0aee371eac30cfcd917af9a6c37ac869d3e\systolic_pe
+     2067 1.94E+04 $paramod\axi_stream_output\M_AXIS_DATA_WIDTH=s32'00000000000000000000000100000000
+       25  246.486 buffer_controller
+
+        +----------Count including submodules.
+        |        +-Area including submodules.
+        |     Synthesis completed.
+   | 
+    64526        - wires
+    78421        - wire bits
+     1110        - public wires
+    15005        - public wire bits
+      801        - ports
+     8477        - port bits
+        -        - memories
+        -        - memory bits
+        -        - processes
+    69793 5.93E+05 cells
+        1    8.758   sky130_fd_sc_hd__a2111oi_0
+        2   17.517   sky130_fd_sc_hd__a211o_1
+     1605  1.2E+04   sky130_fd_sc_hd__a211oi_1
+      322 2.42E+03   sky130_fd_sc_hd__a21o_1
+     5003  2.5E+04   sky130_fd_sc_hd__a21oi_1
+      832 7.29E+03   sky130_fd_sc_hd__a221oi_1
+      128 1.12E+03   sky130_fd_sc_hd__a22o_1
+      257  1929.35   sky130_fd_sc_hd__a22oi_1
+      194  1699.13   sky130_fd_sc_hd__a311oi_1
+        1    8.758   sky130_fd_sc_hd__a31o_1
+      260  1626.56   sky130_fd_sc_hd__a31oi_1
+        1    8.758   sky130_fd_sc_hd__a41oi_1
+     1541 9.64E+03   sky130_fd_sc_hd__and2_0
+      196 1.23E+03   sky130_fd_sc_hd__and3_1
+        1    8.758   sky130_fd_sc_hd__and4_1
+     2182 8.19E+03   sky130_fd_sc_hd__clkinv_1
+     4187 8.38E+04   sky130_fd_sc_hd__dfxtp_1
+     2048 6.15E+04   sky130_fd_sc_hd__edfxtp_1
+      515  3221.84   sky130_fd_sc_hd__lpflow_inputiso1p_1
+     1766  1.1E+04   sky130_fd_sc_hd__lpflow_isobufsrc_1
+     4160 4.16E+04   sky130_fd_sc_hd__maj3_1
+        2   22.522   sky130_fd_sc_hd__mux2_1
+      741 7.42E+03   sky130_fd_sc_hd__mux2i_1
+      608 1.37E+04   sky130_fd_sc_hd__mux4_2
+     8206 3.08E+04   sky130_fd_sc_hd__nand2_1
+      902 5.64E+03   sky130_fd_sc_hd__nand2b_1
+     1094 5.48E+03   sky130_fd_sc_hd__nand3_1
+       69  517.997   sky130_fd_sc_hd__nand3b_1
+      131  819.536   sky130_fd_sc_hd__nand4_1
+       65  569.296   sky130_fd_sc_hd__nand4b_1
+        1   11.261   sky130_fd_sc_hd__nand4bb_1
+     7657 2.87E+04   sky130_fd_sc_hd__nor2_1
+      576  3.6E+03   sky130_fd_sc_hd__nor2b_1
+     2762 1.38E+04   sky130_fd_sc_hd__nor3_1
+       67  502.982   sky130_fd_sc_hd__nor3b_1
+       68  425.408   sky130_fd_sc_hd__nor4_1
+       64  560.538   sky130_fd_sc_hd__nor4b_1
+        1    10.01   sky130_fd_sc_hd__nor4bb_1
+        1    7.507   sky130_fd_sc_hd__o211ai_1
+      896 6.73E+03   sky130_fd_sc_hd__o21a_1
+     2209 1.11E+04   sky130_fd_sc_hd__o21ai_0
+       64  640.614   sky130_fd_sc_hd__o21ba_1
+      129  968.429   sky130_fd_sc_hd__o21bai_1
+      160  1000.96   sky130_fd_sc_hd__o22ai_1
+      128 1.12E+03   sky130_fd_sc_hd__o31a_1
+        1    7.507   sky130_fd_sc_hd__o31ai_1
+      320  2001.92   sky130_fd_sc_hd__or3_1
+        5   43.792   sky130_fd_sc_hd__or3b_1
+    10688 9.36E+04   sky130_fd_sc_hd__xnor2_1
+     1216 2.74E+04   sky130_fd_sc_hd__xnor3_1
+     4992 4.37E+04   sky130_fd_sc_hd__xor2_1
+      768 1.83E+04   sky130_fd_sc_hd__xor3_1
+        9 5.92E+05 submodules
+        2 7.97E+04   $paramod$6c350638da170aad0a2ba213e65d78141616da40\ping_pong_buffer
+        1  266.506   $paramod$bac83f2c55ea50e435cc5bb018c3c16c1386f11c\axi_stream_input
+        1   510.49   $paramod$c7aaff786dc7cc0a322fa43c5b54605be9a13025\accelerator_controller
+        2 1.51E+04   $paramod$d427e3e4a66cc658d81110fc4d58f67dc493aa96\array_feeder
+        1 4.77E+05   $paramod$e408c07c0b8d395284daf9ff73e7508905b514b8\systolic_array
+        1 1.94E+04   $paramod\axi_stream_output\M_AXIS_DATA_WIDTH=s32'00000000000000000000000100000000
+        1  246.486   buffer_controller
+
+   Chip area for top module '\systolic_accelerator_top': 592694.691200
+     of which used for sequential elements: 145319.372800 (24.52%)
+
+Warnings: 5 unique messages, 12 total
+End of script. Logfile hash: f65cc9340f, time: 1.69s, user: 1.16s, system: 0.11s, MEM: 40.15 MB peak
+Yosys 0.71+77 (git sha1 11d972c20, Release, Clang /usr/bin/clang++ 21.1.8)
+Time spent: 73% 2x abc (2 sec), 5% 26x opt_clean (0 sec), ...
