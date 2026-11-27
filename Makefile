@@ -23,4 +23,4 @@ lint:
 	verilator --lint-only --top-module systolic_accelerator_top -Wall rtl/pe/*.sv rtl/array/*.sv rtl/memory/*.sv rtl/control/*.sv rtl/axi/*.sv rtl/top/*.sv
 
 clean:
-	rm -rf verification sim.vvp accelerator.vcd synth_netlist.v openroad/*.odb openroad/*.def obj_dir
+	rm -rf verification/test_vectors sim.vvp accelerator.vcd synth_netlist.v openroad/*.odb openroad/*.def obj_dir obj_dir_* coverage.dat
