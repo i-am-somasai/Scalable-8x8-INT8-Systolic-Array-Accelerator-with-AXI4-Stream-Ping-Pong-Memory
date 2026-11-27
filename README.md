@@ -97,7 +97,6 @@ openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
 .
 ├── Makefile                      # Unified targets: sim, test, lint, synth, clean
 ├── requirements.txt              # Optional Python dependencies (numpy)
-├── config.json                   # OpenLane configuration reference
 ├── rtl/
 │   ├── pe/systolic_pe.sv         # Signed INT8 MAC + INT32 accumulator PE
 │   ├── array/                    # Parameterized systolic_array.sv + 2x2 bring-up variant
