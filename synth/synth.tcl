@@ -22,10 +22,13 @@ proc resolve_sky130_pdk {} {
 }
 
 set pdk_dir [resolve_sky130_pdk]
-set lib_file "$pdk_dir/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
-if {$pdk_dir eq "" || ![file exists $lib_file]} {
-    puts stderr "ERROR: SKY130 liberty file not found. Set PDK_ROOT or install sky130A via volare."
-    exit 1
+set lib_file ""
+if {$pdk_dir ne ""} {
+    set lib_file "$pdk_dir/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
+}
+set has_sky130 [expr {$lib_file ne "" && [file exists $lib_file]}]
+if {!$has_sky130} {
+    puts "NOTE: SKY130 liberty file not found (set PDK_ROOT or install sky130A via volare); running generic Yosys synthesis."
 }
 
 # Read all RTL files
@@ -45,10 +48,12 @@ hierarchy -check -top systolic_accelerator_top
 # High-level synthesis
 synth -top systolic_accelerator_top
 
-# Map to sky130 cells
-read_liberty -lib $lib_file
-dfflibmap -liberty $lib_file
-abc -liberty $lib_file
+if {$has_sky130} {
+    # Map to sky130 cells
+    read_liberty -lib $lib_file
+    dfflibmap -liberty $lib_file
+    abc -liberty $lib_file
+}
 
 # Clean up
 opt_clean -purge
@@ -63,6 +68,10 @@ set fh [open "synth_netlist.v" w]
 puts -nonewline $fh $net_txt
 close $fh
 
-stat -liberty $lib_file
+if {$has_sky130} {
+    stat -liberty $lib_file
+} else {
+    stat
+}
 
 puts "Synthesis completed."
