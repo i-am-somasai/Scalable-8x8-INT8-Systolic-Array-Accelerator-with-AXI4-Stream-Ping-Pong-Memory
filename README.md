@@ -53,7 +53,7 @@ git clone https://github.com/i-am-somasai/Scalable-8x8-INT8-Systolic-Array-Accel
 cd Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory
 
 make lint   # Verilator -Wall strict lint check
-make test   # Run all 5 unit testbenches (PE, 2x2, 8x8 array, ping-pong, AXI-Stream)
+make test   # Run all 6 unit testbenches (PE, 2x2, 8x8 array, array_feeder, ping-pong, AXI-Stream)
 make sim    # Generate 1,008 multi-K vectors, simulate top RTL, compare INT32 outputs
 ```
 
@@ -83,6 +83,7 @@ bash scripts/regress.sh
 │   ├── pe_tb.sv                  # Unit TB: PE signed math, clear, stall, drain
 │   ├── systolic_array_2x2_tb.sv  # Unit TB: 2x2 manual wavefront & drain
 │   ├── systolic_array_tb.sv      # Unit TB: 8x8 parameterized array
+│   ├── array_feeder_tb.sv        # Unit TB: triangular skew (0..7 cycles) & stall
 │   ├── ping_pong_tb.sv           # Unit TB: double-buffer overlap & is_last swap
 │   ├── axi_stream_tb.sv          # Unit TB: AXI input load & output skid buffer
 │   └── accelerator_tb.sv         # System TB: mid-LOAD/COMPUTE/DRAIN resets + 1008 multi-K tx
@@ -108,19 +109,21 @@ bash scripts/regress.sh
 
 ---
 
-## Measured Verification & Synthesis Results
+## What Was Run vs Not Run (Measured Results)
 
-| Check / Flow | Tool | Result | Notes |
+| Check / Flow | Tool | Status | Measured Result / Notes |
 |---|---|---|---|
-| System Simulation (`make sim`) | Icarus Verilog `14.0` + `compare_results.py` | **PASS** | `1,008` transactions (`2,552` K-tiles, `K` in `1..4`), mid-`LOAD_A`/`COMPUTE`/`DRAIN` resets, random AXI stalls, `0` mismatches |
+| System Simulation (`make sim`) — Pure-Python | Icarus Verilog `14.0` + `compare_results.py` | **PASS** | `1,008` transactions (`2,552` K-tiles, `K` in `1..4`), mid-`LOAD_A`/`COMPUTE`/`DRAIN` resets, random AXI stalls, `0` mismatches |
+| System Simulation (`make sim`) — NumPy | Icarus Verilog `14.0` + `numpy 2.4.6` | **PASS** | `1,008` transactions (`2,552` K-tiles), `0` mismatches; `100`-matrix cross-check matches pure-Python `0` diff |
 | System Simulation (`regress.sh`) | Verilator `5.055` (`--assert --coverage`) | **PASS** | `1,008` transactions, `0` mismatches, `7` SVAs active (`0` failures), `5/5` `cover property` points hit |
-| Unit Testbenches (`make test`) | Icarus Verilog `14.0` | **PASS** | `5/5` unit TBs pass (`pe_tb`, `systolic_array_2x2_tb`, `systolic_array_tb`, `ping_pong_tb`, `axi_stream_tb`) |
+| Unit Testbenches (`make test`) | Icarus Verilog `14.0` | **PASS** | `6/6` unit TBs pass (`pe_tb`, `systolic_array_2x2_tb`, `systolic_array_tb`, `array_feeder_tb`, `ping_pong_tb`, `axi_stream_tb`) |
 | Strict Lint (`make lint`) | Verilator `5.055` (`-Wall`) | **PASS** | `0` warnings across all RTL (`-Wall`, no `-Wno-*` flags) |
-| Parameter Scaling (`4x4`, `8x8`, `16x16`, `21x21`) | Icarus Verilog `14.0` | **PASS** | All 4 square sizes pass by overriding only `ARRAY_ROWS`/`ARRAY_COLS`; `4x8` cleanly errors at elaboration |
-| ASIC Synthesis (`make synth`) | Yosys `0.71+77` (`sky130_fd_sc_hd__tt_025C_1v80`) | **PASS** | `69,793` standard cells, `592,694.69 um^2` chip area (`24.52%` sequential), `0` inferred latches; SRAMs mapped to FFs |
-| Static Timing Analysis (`synth/sta.tcl`) | OpenSTA | **NOT RUN** | `sta` binary not installed in audit environment (`reports/` empty) |
-| Place & Route (`synth/openroad_flow.tcl`) | OpenROAD | **NOT RUN** | `openroad` binary not installed in audit environment (`openroad/` empty) |
-| FPGA Bring-up | Vivado / `.xdc` | **NOT PRESENT** | Project targets RTL verification & SKY130 ASIC flow only |
+| Parameter Scaling (`4x4`, `8x8`, `16x16`, `21x21`) | Icarus Verilog `14.0` | **PASS** | All 4 square sizes pass overriding only `ARRAY_ROWS`/`ARRAY_COLS`; `4x8` cleanly errors at elaboration |
+| ASIC Synthesis (`make synth`) | Yosys `0.71+77` (`sky130_fd_sc_hd__tt_025C_1v80`) | **PASS** | `69,793` standard cells, `592,694.69 um^2` chip area (`24.52%` sequential), `0` latches; SRAMs mapped to FFs |
+| Pre-Route Timing (`sta synth/sta.tcl`) | OpenSTA `2.6.0` | **PASS (Diagnostic)** | Pre-route unbuffered netlist at `10.0 ns`: `WNS = -321.16 ns`, `TNS = -1,069,456.25 ns` (high-fanout unbuffered `internal_valid` net), `27.4 mW` |
+| Place & Route (`openroad -threads 4 -exit synth/openroad_flow.tcl`) | OpenROAD `v2.0-17598` + OpenRCX (`sky130_fd_sc_hd`) | **PASS** | `670,131 um^2` (`51%` util), `0` GRT overflow, `0` DRT DRC violations (`1,730,810 um` WL, `498,385` vias). Post-route (`10.0 ns` / `100 MHz`): **`WNS = 0.00 ns`** (`+0.293 ns` slack), **`WHS = 0.00 ns`** (`+0.001 ns` slack), `46.0 mW` total power |
+| FPGA Bring-up | Vivado / `.xdc` | **NOT PRESENT** | Out of scope (project targets RTL verification & SKY130 ASIC flow only) |
+| Post-Tapeout Signoff (LVS/GDS/Multi-corner) | Magic / Netgen / FF-SS corners | **NOT RUN** | Flow covers `tt_025C_1v80` nominal corner (`route.def`, `route.v`, `route.spef`) |
 
 ---
 
