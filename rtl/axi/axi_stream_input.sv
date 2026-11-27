@@ -49,6 +49,9 @@ module axi_stream_input #(
         LOAD_B = 2'b10
     } state_t;
     
+    localparam logic [ADDR_WIDTH:0] LAST_A_BEAT = (ADDR_WIDTH+1)'(ARRAY_ROWS - 1);
+    localparam logic [ADDR_WIDTH:0] LAST_B_BEAT = (ADDR_WIDTH+1)'(ARRAY_COLS - 1);
+
     state_t state, next_state;
     logic [ADDR_WIDTH:0] beat_cnt, next_beat_cnt;
 
@@ -91,11 +94,11 @@ module axi_stream_input #(
                 s_axis_tready = 1'b1; // We have a buffer ready
                 if (s_axis_tvalid && s_axis_tready) begin
                     wr_en_a = 1'b1;
-                    if (beat_cnt == ARRAY_ROWS - 1) begin
+                    if (beat_cnt == LAST_A_BEAT) begin
                         next_state = LOAD_B;
-                        next_beat_cnt = 0;
+                        next_beat_cnt = '0;
                     end else begin
-                        next_beat_cnt = beat_cnt + 1;
+                        next_beat_cnt = beat_cnt + (ADDR_WIDTH+1)'(1);
                     end
                 end
             end
@@ -104,16 +107,21 @@ module axi_stream_input #(
                 s_axis_tready = 1'b1;
                 if (s_axis_tvalid && s_axis_tready) begin
                     wr_en_b = 1'b1;
-                    if (beat_cnt == ARRAY_COLS - 1) begin
+                    if (beat_cnt == LAST_B_BEAT) begin
                         load_done = 1'b1;
                         load_is_last = s_axis_tlast; // Indicates this is the final K-tile
                         
                         next_state = IDLE;
-                        next_beat_cnt = 0;
+                        next_beat_cnt = '0;
                     end else begin
-                        next_beat_cnt = beat_cnt + 1;
+                        next_beat_cnt = beat_cnt + (ADDR_WIDTH+1)'(1);
                     end
                 end
+            end
+
+            default: begin
+                next_state = IDLE;
+                next_beat_cnt = '0;
             end
         endcase
     end

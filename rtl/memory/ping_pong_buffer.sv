@@ -34,7 +34,9 @@ module ping_pong_buffer #(
 
     // Synchronous Read datapath
     always_ff @(posedge clk) begin
-        if (rd_en) begin
+        if (rst) begin
+            rd_data <= {WORD_WIDTH{1'b0}};
+        end else if (rd_en) begin
             if (compute_bank_sel == 1'b0) begin
                 rd_data <= bank0[rd_addr];
             end else begin

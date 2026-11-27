@@ -11,8 +11,8 @@ module systolic_accelerator_top #(
     parameter int ARRAY_COLS      = 8,
     parameter int DATA_WIDTH      = 8,
     parameter int ACC_WIDTH       = 32,
-    parameter int AXIS_DATA_WIDTH = 64,  // 8 * 8-bit
-    parameter int M_AXIS_WIDTH    = 256  // 8 * 32-bit
+    parameter int AXIS_DATA_WIDTH = ARRAY_ROWS * DATA_WIDTH,
+    parameter int M_AXIS_WIDTH    = ARRAY_COLS * ACC_WIDTH
 )(
     input  logic clk,
     input  logic rst,
@@ -31,6 +31,12 @@ module systolic_accelerator_top #(
 );
 
     localparam int ADDR_WIDTH = $clog2(ARRAY_ROWS);
+
+    generate
+        if (ARRAY_ROWS != ARRAY_COLS) begin : gen_square_check
+            $error("systolic_accelerator_top requires ARRAY_ROWS == ARRAY_COLS");
+        end
+    endgenerate
 
     // ----------------------------------------------------
     // Internal Signals
@@ -67,8 +73,8 @@ module systolic_accelerator_top #(
         else     rd_phase_q <= rd_phase;
     end
     
-    assign flat_a_in = rd_phase_q ? rd_data_a : 0;
-    assign flat_b_in = rd_phase_q ? rd_data_b : 0;
+    assign flat_a_in = rd_phase_q ? rd_data_a : '0;
+    assign flat_b_in = rd_phase_q ? rd_data_b : '0;
 
     // ----------------------------------------------------
     // 1. AXI Input Stream

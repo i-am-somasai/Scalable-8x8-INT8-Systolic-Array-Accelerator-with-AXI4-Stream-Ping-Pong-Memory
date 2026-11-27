@@ -13,7 +13,7 @@ synth:
 	yosys -c synth/synth.tcl
 
 lint:
-	verilator --lint-only --top-module systolic_accelerator_top -Wall -Wno-DECLFILENAME -Wno-TIMESCALEMOD -Wno-PINCONNECTEMPTY -Wno-MULTITOP -Wno-GENUNNAMED -Wno-WIDTHEXPAND -Wno-UNUSEDSIGNAL -Wno-CASEINCOMPLETE rtl/pe/*.sv rtl/array/*.sv rtl/memory/*.sv rtl/control/*.sv rtl/axi/*.sv rtl/top/*.sv
+	verilator --lint-only --top-module systolic_accelerator_top -Wall rtl/pe/*.sv rtl/array/*.sv rtl/memory/*.sv rtl/control/*.sv rtl/axi/*.sv rtl/top/*.sv
 
 clean:
 	rm -rf verification sim.vvp accelerator.vcd synth_netlist.v openroad/*.odb openroad/*.def obj_dir

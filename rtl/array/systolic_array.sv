@@ -49,7 +49,7 @@ module systolic_array #(
         
         for (c = 0; c < ARRAY_COLS; c++) begin : gen_b_acc_in
             assign b_wire_flat[`B_IDX(0,c)] = b_in_flat[c*DATA_WIDTH +: DATA_WIDTH];
-            assign acc_wire_flat[`ACC_IDX(0,c)] = 0; // Top row of PEs receives 0 for drain
+            assign acc_wire_flat[`ACC_IDX(0,c)] = '0; // Top row of PEs receives 0 for drain
             
             // Bottom boundary: extract final drain values and pack directly
             assign flat_acc_out[c*ACC_WIDTH +: ACC_WIDTH] = acc_wire_flat[`ACC_IDX(ARRAY_ROWS,c)];
@@ -83,5 +83,9 @@ module systolic_array #(
             end
         end
     endgenerate
+
+`undef A_IDX
+`undef B_IDX
+`undef ACC_IDX
 
 endmodule

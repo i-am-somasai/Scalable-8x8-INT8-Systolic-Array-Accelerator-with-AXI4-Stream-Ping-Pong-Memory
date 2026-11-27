@@ -28,10 +28,10 @@ module array_feeder #(
     genvar i, d;
     generate
         for (i = 0; i < ARRAY_DIM; i++) begin : gen_skew
-            if (i == 0) begin
+            if (i == 0) begin : gen_passthru
                 // Row/Col 0 has 0 cycles of delay skew.
                 assign skewed_data_out_flat[i*DATA_WIDTH +: DATA_WIDTH] = mem_data_in[0 +: DATA_WIDTH];
-            end else begin
+            end else begin : gen_delay
                 // If delay is needed (i > 0), instantiate sequential shift stages
                 for (d = 1; d <= i; d++) begin : delay_stages
                     always_ff @(posedge clk) begin

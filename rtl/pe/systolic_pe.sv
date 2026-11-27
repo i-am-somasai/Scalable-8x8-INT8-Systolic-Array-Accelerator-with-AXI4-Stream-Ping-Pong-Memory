@@ -46,7 +46,7 @@ module systolic_pe #(
     assign product = a_in * b_in;
     
     logic signed [ACC_WIDTH-1:0] product_ext;
-    assign product_ext = product;
+    assign product_ext = ACC_WIDTH'(product);
 
     always_ff @(posedge clk) begin
         if (rst) begin

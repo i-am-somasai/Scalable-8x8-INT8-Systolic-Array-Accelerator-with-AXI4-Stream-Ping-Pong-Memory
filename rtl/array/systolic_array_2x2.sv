@@ -47,6 +47,9 @@ module systolic_array_2x2 #(
     logic signed [ACC_WIDTH-1:0]  acc_w_0_0to1;
     logic signed [ACC_WIDTH-1:0]  acc_w_1_0to1;
 
+    // Unconnected boundary sinks
+    logic signed [DATA_WIDTH-1:0] _unused_a_0_1, _unused_b_1_0, _unused_a_1_1, _unused_b_1_1;
+
     // ----------------------------------------------------
     // Row 0
     // ----------------------------------------------------
@@ -85,7 +88,7 @@ module systolic_array_2x2 #(
         .b_in(b_in[1]),
         .acc_in(0),       // Top boundary
         
-        .a_out(),          // Right boundary (unconnected)
+        .a_out(_unused_a_0_1), // Right boundary (unconnected)
         .b_out(b_w_1_0to1),
         .acc_out(acc_w_1_0to1)
     );
@@ -109,7 +112,7 @@ module systolic_array_2x2 #(
         .acc_in(acc_w_0_0to1), // From PE(0,0) for drain
         
         .a_out(a_w_1_0to1),
-        .b_out(),          // Bottom boundary
+        .b_out(_unused_b_1_0), // Bottom boundary
         .acc_out(acc_out[0]) // Output to array boundary
     );
 
@@ -128,8 +131,8 @@ module systolic_array_2x2 #(
         .b_in(b_w_1_0to1), // From PE(0,1)
         .acc_in(acc_w_1_0to1), // From PE(0,1) for drain
         
-        .a_out(),          // Right boundary
-        .b_out(),          // Bottom boundary
+        .a_out(_unused_a_1_1), // Right boundary
+        .b_out(_unused_b_1_1), // Bottom boundary
         .acc_out(acc_out[1]) // Output to array boundary
     );
 

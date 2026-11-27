@@ -42,8 +42,13 @@ module accelerator_controller #(
         DRAIN   = 2'b11
     } state_t;
     
+    localparam int CNT_WIDTH = $clog2(3 * ARRAY_DIM + 2);
+    localparam logic [CNT_WIDTH-1:0] DIM_U        = CNT_WIDTH'(ARRAY_DIM);
+    localparam logic [CNT_WIDTH-1:0] DIM_LAST     = CNT_WIDTH'(ARRAY_DIM - 1);
+    localparam logic [CNT_WIDTH-1:0] COMPUTE_LAST = CNT_WIDTH'(3 * ARRAY_DIM + 1);
+
     state_t state, next_state;
-    logic [5:0] t_cnt, next_t_cnt; // up to 3*8 = 24
+    logic [CNT_WIDTH-1:0] t_cnt, next_t_cnt;
     logic is_first_tile, next_is_first_tile;
 
     always_ff @(posedge clk) begin
@@ -98,18 +103,18 @@ module accelerator_controller #(
             COMPUTE: begin
                 // Read from memory only for the first K cycles (ARRAY_DIM cycles)
                 // This covers exactly one full tile worth of inputs
-                if (t_cnt < ARRAY_DIM) begin
+                if (t_cnt < DIM_U) begin
                     rd_en = 1'b1;
                     rd_phase = 1'b1;
                 end
                 
                 // Delay array_en by 1 cycle to account for SRAM read latency
-                if (t_cnt > 0) begin
+                if (t_cnt > '0) begin
                     array_en = 1'b1;
                 end
                 
                 // Wait extra cycles for pipeline flush
-                if (t_cnt == (3 * ARRAY_DIM) + 1) begin
+                if (t_cnt == COMPUTE_LAST) begin
                     if (compute_is_last) begin
                         next_state = DRAIN;
                     end else begin
@@ -117,9 +122,9 @@ module accelerator_controller #(
                         next_state = IDLE;
                         next_is_first_tile = 1'b0;
                     end
-                    next_t_cnt = 0;
+                    next_t_cnt = '0;
                 end else begin
-                    next_t_cnt = t_cnt + 1;
+                    next_t_cnt = t_cnt + CNT_WIDTH'(1);
                 end
             end
             
@@ -133,13 +138,13 @@ module accelerator_controller #(
                     array_drain = 1'b1;
                     internal_valid = 1'b1;
                     
-                    if (t_cnt == ARRAY_DIM - 1) begin
+                    if (t_cnt == DIM_LAST) begin
                         internal_last = 1'b1;  // TLAST semantics on final row
                         compute_done = 1'b1;   // Release compute bank to ping-pong controller
                         next_state = IDLE;
                         next_is_first_tile = 1'b1; // Next transaction will be a fresh matrix
                     end else begin
-                        next_t_cnt = t_cnt + 1;
+                        next_t_cnt = t_cnt + CNT_WIDTH'(1);
                     end
                 end
             end
