@@ -96,6 +96,7 @@ openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
 ```text
 .
 ├── Makefile                      # Unified targets: sim, test, lint, synth, clean
+├── LICENSE                       # MIT License
 ├── requirements.txt              # Optional Python dependencies (numpy)
 ├── rtl/
 │   ├── pe/systolic_pe.sv         # Signed INT8 MAC + INT32 accumulator PE
@@ -159,3 +160,9 @@ openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
 - **Accumulator Range:** Accumulating more than `131,071` consecutive MACs of worst-case `(-128)*(-128)` will overflow signed INT32.
 
 See [docs/README.md](docs/README.md) for detailed design and flow documentation.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
