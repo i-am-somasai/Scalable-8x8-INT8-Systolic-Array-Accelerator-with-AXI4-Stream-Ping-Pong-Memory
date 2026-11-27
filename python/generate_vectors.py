@@ -2,7 +2,7 @@ import argparse
 import os
 import random
 
-from golden_model import HAS_NUMPY, compute_systolic_matmul
+from golden_model import HAS_NUMPY, compute_systolic_matmul, np
 
 
 def _rand_matrix(rows, cols, rng):
@@ -13,7 +13,7 @@ def _rand_matrix(rows, cols, rng):
 
 def _const_matrix(rows, cols, val):
     if HAS_NUMPY:
-        return __import__("numpy").full((rows, cols), val, dtype=__import__("numpy").int8)
+        return np.full((rows, cols), val, dtype=np.int8)
     return [[val for _ in range(cols)] for _ in range(rows)]
 
 
@@ -27,7 +27,7 @@ def _transpose(mat):
 
 def _flip_rows(mat):
     if HAS_NUMPY:
-        return __import__("numpy").flipud(mat)
+        return np.flipud(mat)
     return list(reversed(mat))
 
 
@@ -60,7 +60,7 @@ def write_hex(filename, matrices, pack_width):
 def generate_vectors(num_random=1000, array_dim=8, seed=42, out_dir="verification/test_vectors"):
     os.makedirs(out_dir, exist_ok=True)
     if HAS_NUMPY:
-        rng = __import__("numpy").random.default_rng(seed)
+        rng = np.random.default_rng(seed)
     else:
         rng = random.Random(seed)
     py_rng = random.Random(seed)
