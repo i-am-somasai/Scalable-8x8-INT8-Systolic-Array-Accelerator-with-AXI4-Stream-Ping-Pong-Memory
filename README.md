@@ -120,10 +120,10 @@ bash scripts/regress.sh
 | Strict Lint (`make lint`) | Verilator `5.055` (`-Wall`) | **PASS** | `0` warnings across all RTL (`-Wall`, no `-Wno-*` flags) |
 | Parameter Scaling (`4x4`, `8x8`, `16x16`, `21x21`) | Icarus Verilog `14.0` | **PASS** | All 4 square sizes pass overriding only `ARRAY_ROWS`/`ARRAY_COLS`; `4x8` cleanly errors at elaboration |
 | ASIC Synthesis (`make synth`) | Yosys `0.71+77` (`sky130_fd_sc_hd__tt_025C_1v80`) | **PASS** | `69,793` standard cells, `592,694.69 um^2` chip area (`24.52%` sequential), `0` latches; SRAMs mapped to FFs |
-| Pre-Route Timing (`sta synth/sta.tcl`) | OpenSTA `2.6.0` | **PASS (Diagnostic)** | Pre-route unbuffered netlist at `10.0 ns`: `WNS = -321.16 ns`, `TNS = -1,069,456.25 ns` (high-fanout unbuffered `internal_valid` net), `27.4 mW` |
-| Place & Route (`openroad -threads 4 -exit synth/openroad_flow.tcl`) | OpenROAD `v2.0-17598` + OpenRCX (`sky130_fd_sc_hd`) | **PASS** | `670,131 um^2` (`51%` util), `0` GRT overflow, `0` DRT DRC violations (`1,730,810 um` WL, `498,385` vias). Post-route (`10.0 ns` / `100 MHz`): **`WNS = 0.00 ns`** (`+0.293 ns` slack), **`WHS = 0.00 ns`** (`+0.001 ns` slack), `46.0 mW` total power |
+| Pre-Route Timing (`sta synth/sta.tcl`) | OpenSTA `2.6.0` | **DIAGNOSTIC ONLY (not a timing result)** | Pre-route unbuffered Yosys netlist at `10.0 ns`: `WNS = -321.16 ns`, `TNS = -1,069,456.25 ns`, `~27.4 mW` estimated power; dominated by unbuffered high-fanout nets `array_drain` (aliased to `internal_valid`, `218.020 ns`) and `axi_out_inst/_0518_` (`106.252 ns`) per `reports/sta_setup.rpt` |
+| Place & Route (`openroad -threads 4 -exit synth/openroad_flow.tcl`) | OpenROAD `v2.0-17598` + OpenRCX (`sky130_fd_sc_hd`) | **PASS** | `670,131 um^2` (`51%` util), `0` GRT overflow, `0` DRT DRC violations (`1,730,810 um` WL, `498,385` vias). Post-route (`10.0 ns` / `100 MHz`, typical corner only (`tt_025C_1v80`)): worst setup slack `+0.293 ns`, no violations (`TNS = 0.00 ns`), worst hold slack `+0.001 ns`, `~46.0 mW` estimated total power |
 | FPGA Bring-up | Vivado / `.xdc` | **NOT PRESENT** | Out of scope (project targets RTL verification & SKY130 ASIC flow only) |
-| Post-Tapeout Signoff (LVS/GDS/Multi-corner) | Magic / Netgen / FF-SS corners | **NOT RUN** | Flow covers `tt_025C_1v80` nominal corner (`route.def`, `route.v`, `route.spef`) |
+| Signoff checks (LVS, DRC/GDS, ss/ff corners) | Magic / Netgen / `ss`/`ff` corners | **NOT RUN** | Flow covers typical corner only (`tt_025C_1v80`); Magic DRC/GDS, Netgen LVS, and `ss`/`ff` PVT corners not run |
 
 ---
 
