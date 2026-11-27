@@ -15,6 +15,7 @@ reports/*.rpt
 openroad/*.def
 openroad/*.v
 openroad/*.odb
+openroad/*.spef
 
 # Generated test vectors
 verification/test_vectors/
