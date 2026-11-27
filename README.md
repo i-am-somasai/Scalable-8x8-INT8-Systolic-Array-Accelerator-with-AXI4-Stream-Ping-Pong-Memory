@@ -46,7 +46,7 @@ s_axis (64-bit) ------>|   axi_stream_input     |
 
 ## Quick Start
 
-Ensure you have `iverilog`, `python3`, and optionally `verilator`, `yosys`, and `numpy` (`pip install -r requirements.txt`) installed:
+Ensure you have `iverilog` and `python3` installed, `verilator` (needed for `make lint` and `scripts/regress.sh`), and optionally `yosys` and `numpy` (`pip install -r requirements.txt`):
 
 ```bash
 git clone https://github.com/i-am-somasai/Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory.git
@@ -69,11 +69,14 @@ bash scripts/regress.sh
 
 **Required tools and PDK:**
 - `yosys` (tested with `0.71+77` from OSS CAD Suite)
-- `openroad` `v2.0-17598` (via `source ~/tools/environment` or any OpenROAD `v2.0-17598` install), plus optional `sta` (`OpenSTA 2.6.0`)
+- Prebuilt OpenROAD `v2.0-17598` (`openroad_2.0-17598-ga008522d8_amd64-ubuntu-22.04.deb` from the Precision Innovations OpenROAD `2024-12-14` GitHub release), which includes both `openroad` and `sta` (`OpenSTA 2.6.0`); add both binaries to `PATH` (in this audit `~/tools/environment` is a local machine helper for that extracted package and is not included in the repository)
 - SKY130A PDK (`sky130_fd_sc_hd` `.lib`/`.lef`/`.tlef` and `rules.openrcx.sky130A.nom.magic`) in `$PDK_ROOT` or `~/.volare` (resolved automatically by `synth/synth.tcl`, `synth/sta.tcl`, and `synth/openroad_flow.tcl`)
 
 **Commands:**
 ```bash
+# Ensure both openroad and sta are on PATH (replace ~/tools/environment with your OpenROAD v2.0-17598 install path)
+source ~/tools/environment
+
 # 1. Synthesize RTL to SKY130 gate-level netlist (~2 s)
 make synth
 
@@ -81,13 +84,12 @@ make synth
 sta synth/sta.tcl
 
 # 3. Run full OpenROAD P&R + OpenRCX extraction + post-route STA (~49 min)
-source ~/tools/environment   # or any OpenROAD v2.0-17598 install
 openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
 ```
 
 **Expected runtime & outputs:**
 - **Runtime:** `~2 s` for `make synth`, `<1 s` for `sta synth/sta.tcl`, and `~49 min` (`48m53s` measured) for `openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl` (capped at `4` threads for `6.6 GiB` RAM hosts; `~3.38 GiB` peak memory during detailed route).
-- **Outputs:** `synth_netlist.v` (gitignored); post-route timing/power/DRC reports in `reports/openroad_*.rpt` (and optional pre-route diagnostic reports in `reports/sta_*.rpt`); routed DEF, gate-level Verilog, and extracted SPEF in `openroad/route.def`, `openroad/route.v`, and `openroad/route.spef` (gitignored).
+- **Outputs:** `synth_netlist.v` (gitignored); post-route timing/power/DRC reports in `reports/openroad_*.rpt` and pre-route diagnostic setup report in `reports/sta_setup.rpt` (small summary text files committed; `reports/sta_{hold,power,wns,tns}.rpt` gitignored); routed DEF, gate-level Verilog, and extracted SPEF in `openroad/route.def`, `openroad/route.v`, and `openroad/route.spef` (gitignored).
 
 ---
 
@@ -145,9 +147,9 @@ openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
 | Unit Testbenches (`make test`) | Icarus Verilog `14.0` | **PASS** | `6/6` unit TBs pass (`pe_tb`, `systolic_array_2x2_tb`, `systolic_array_tb`, `array_feeder_tb`, `ping_pong_tb`, `axi_stream_tb`) |
 | Strict Lint (`make lint`) | Verilator `5.055` (`-Wall`) | **PASS** | `0` warnings across all RTL (`-Wall`, no `-Wno-*` flags) |
 | Parameter Scaling (`4x4`, `8x8`, `16x16`, `21x21`) | Icarus Verilog `14.0` | **PASS** | All 4 square sizes pass overriding only `ARRAY_ROWS`/`ARRAY_COLS`; `4x8` cleanly errors at elaboration |
-| ASIC Synthesis (`make synth`) | Yosys `0.71+77` (`sky130_fd_sc_hd__tt_025C_1v80`) | **PASS** | `69,793` standard cells, `592,694.69 um^2` chip area (`24.52%` sequential), `0` latches; SRAMs mapped to FFs |
-| Pre-Route Timing (`sta synth/sta.tcl`) | OpenSTA `2.6.0` | **DIAGNOSTIC ONLY (not a timing result)** | Pre-route unbuffered Yosys netlist at `10.0 ns`: `WNS = -321.16 ns`, `TNS = -1,069,456.25 ns`, `~27.4 mW` estimated power; dominated by unbuffered high-fanout nets `array_drain` (aliased to `internal_valid`, `218.020 ns`) and `axi_out_inst/_0518_` (`106.252 ns`) per `reports/sta_setup.rpt` |
-| Place & Route (`openroad -threads 4 -exit synth/openroad_flow.tcl`) | OpenROAD `v2.0-17598` + OpenRCX (`sky130_fd_sc_hd`) | **PASS** | `670,131 um^2` (`51%` util), `0` GRT overflow, `0` DRT DRC violations (`1,730,810 um` WL, `498,385` vias). Post-route (`10.0 ns` / `100 MHz`, typical corner only (`tt_025C_1v80`)): worst setup slack `+0.293 ns`, no violations (`TNS = 0.00 ns`), worst hold slack `+0.001 ns`, `~46.0 mW` estimated total power |
+| ASIC Synthesis (`make synth`) | Yosys `0.71+77` (`sky130_fd_sc_hd__tt_025C_1v80`) | **PASS** | `69,793` standard cells, `592,694.69 um^2` standard-cell area (`24.52%` sequential), `0` latches; SRAMs mapped to FFs |
+| Pre-Route Timing (`sta synth/sta.tcl`) | OpenSTA `2.6.0` | **DIAGNOSTIC ONLY (not a timing result)** | Pre-route unbuffered Yosys netlist at `10.0 ns`: `WNS = -321.16 ns`, `TNS = -1,069,456.25 ns`, `~27.4 mW` estimated power; dominated by unbuffered high-fanout driver pins `acc_ctrl_inst/_092_/Y` (net `array_drain` / `internal_valid`, `218.020 ns`) and `axi_out_inst/_2324_/Y` (net `_0518_`, `106.252 ns`) per [reports/sta_setup.rpt](reports/sta_setup.rpt) |
+| Place & Route (`openroad -threads 4 -exit synth/openroad_flow.tcl`) | OpenROAD `v2.0-17598` + OpenRCX (`sky130_fd_sc_hd`) | **PASS** | `670,131 um^2` standard-cell area (`51%` utilization; `1,167.65 x 1,167.65 um` / `~1.36 mm^2` die), `0` GRT overflow, `0` DRT DRC violations (`1,730,810 um` WL, `498,385` vias). Post-route (`10.0 ns` / `100 MHz`, typical corner only (`tt_025C_1v80`)): worst setup slack `+0.293 ns`, no violations (`TNS = 0.00 ns`), worst hold slack `+0.001 ns`, `~46.0 mW` estimated total power |
 | FPGA Bring-up | Vivado / `.xdc` | **NOT PRESENT** | Out of scope (project targets RTL verification & SKY130 ASIC flow only) |
 | Signoff checks (LVS, DRC/GDS, ss/ff corners) | Magic / Netgen / `ss`/`ff` corners | **NOT RUN** | Flow covers typical corner only (`tt_025C_1v80`); Magic DRC/GDS, Netgen LVS, and `ss`/`ff` PVT corners not run |
 

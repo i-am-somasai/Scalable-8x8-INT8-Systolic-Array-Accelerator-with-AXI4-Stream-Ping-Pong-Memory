@@ -1,0 +1,33 @@
+Startpoint: axi_out_inst/_3101_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: axi_out_inst/_3102_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+
+   Delay     Time   Description
+-----------------------------------------------------------
+   0.000    0.000   clock clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.000    0.000 ^ axi_out_inst/_3101_/CLK (sky130_fd_sc_hd__dfxtp_1)
+   4.159    4.159 v axi_out_inst/_3101_/Q (sky130_fd_sc_hd__dfxtp_1)
+   0.803    4.963 ^ axi_out_inst/_1550_/Y (sky130_fd_sc_hd__clkinv_1)
+ 218.020  222.983 ^ acc_ctrl_inst/_092_/Y (sky130_fd_sc_hd__nor3b_1)
+ 106.252  329.234 v axi_out_inst/_2324_/Y (sky130_fd_sc_hd__nand4bb_1)
+   1.099  330.333 ^ axi_out_inst/_2191_/Y (sky130_fd_sc_hd__nand2_1)
+   0.133  330.467 v axi_out_inst/_2202_/Y (sky130_fd_sc_hd__a21oi_1)
+   0.000  330.467 v axi_out_inst/_3102_/D (sky130_fd_sc_hd__dfxtp_1)
+          330.467   data arrival time
+
+  10.000   10.000   clock clk (rise edge)
+   0.000   10.000   clock network delay (ideal)
+  -0.500    9.500   clock uncertainty
+   0.000    9.500   clock reconvergence pessimism
+            9.500 ^ axi_out_inst/_3102_/CLK (sky130_fd_sc_hd__dfxtp_1)
+  -0.193    9.307   library setup time
+            9.307   data required time
+-----------------------------------------------------------
+            9.307   data required time
+         -330.467   data arrival time
+-----------------------------------------------------------
+         -321.160   slack (VIOLATED)
+
+

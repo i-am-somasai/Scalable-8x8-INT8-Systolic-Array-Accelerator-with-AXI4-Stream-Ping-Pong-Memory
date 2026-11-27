@@ -13,6 +13,7 @@ synth_netlist.v
 synthesis_output.v
 reports/*.rpt
 !reports/openroad_*.rpt
+!reports/sta_setup.rpt
 openroad/*.def
 openroad/*.v
 openroad/*.odb
