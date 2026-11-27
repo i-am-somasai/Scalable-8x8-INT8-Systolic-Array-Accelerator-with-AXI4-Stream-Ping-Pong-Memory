@@ -1,22 +1,5 @@
 `timescale 1ns / 1ps
 
-/**
- * Testbench: systolic_array_2x2_tb
- * Description: Verifies the 2x2 Systolic Array manually.
- * 
- * Matrix Multiplication: C = A @ B
- * A = [[1, 2],
- *      [3, 4]]
- * 
- * B = [[5, 6],
- *      [7, 8]]
- * 
- * Expected C = [[19, 22],
- *               [43, 50]]
- * 
- * Skewing Logic:
- * Inputs must be skewed in time to match the systolic wavefront.
- */
 module systolic_array_2x2_tb;
 
     localparam int DATA_WIDTH = 8;
@@ -28,10 +11,12 @@ module systolic_array_2x2_tb;
     logic                          en;
     logic                          clear;
     logic                          drain;
-    
+
     logic signed [DATA_WIDTH-1:0]  a_in [1:0];
     logic signed [DATA_WIDTH-1:0]  b_in [1:0];
     logic signed [ACC_WIDTH-1:0]   acc_out [1:0];
+
+    int errors = 0;
 
     systolic_array_2x2 #(
         .DATA_WIDTH(DATA_WIDTH),
@@ -53,7 +38,6 @@ module systolic_array_2x2_tb;
     end
 
     initial begin
-        // Initialize
         rst = 1;
         en = 0;
         clear = 0;
@@ -61,91 +45,80 @@ module systolic_array_2x2_tb;
         a_in[0] = '0; a_in[1] = '0;
         b_in[0] = '0; b_in[1] = '0;
 
-        #(CLK_PERIOD * 2);
+        repeat (2) @(posedge clk);
+        @(negedge clk);
         rst = 0;
-        #(CLK_PERIOD);
 
         $display("=================================================");
         $display("          2x2 SYSTOLIC ARRAY TESTBENCH           ");
         $display("=================================================");
 
         // Clear accumulators before starting
+        @(negedge clk);
         clear = 1;
-        #(CLK_PERIOD);
+        @(posedge clk);
+        @(negedge clk);
         clear = 0;
         en = 1;
 
-        // ---------------------------------------------------------
-        // COMPUTE PHASE
-        // ---------------------------------------------------------
-        
-        // Cycle 0
-        // A: row 0 starts
-        // B: col 0 starts
-        $display("[Cycle 0] Pumping: A(0,0)=1, B(0,0)=5");
+        // Cycle 0: A(0,0)=1, B(0,0)=5
         a_in[0] = 8'sd1; a_in[1] = 8'sd0;
         b_in[0] = 8'sd5; b_in[1] = 8'sd0;
-        #(CLK_PERIOD);
+        @(posedge clk);
 
-        // Cycle 1
-        // A: row 0 gets col 1, row 1 starts with col 0
-        // B: col 0 gets row 1, col 1 starts with row 0
-        $display("[Cycle 1] Pumping: A(0,1)=2, A(1,0)=3, B(1,0)=7, B(0,1)=6");
+        // Cycle 1: A(0,1)=2, A(1,0)=3, B(1,0)=7, B(0,1)=6
+        @(negedge clk);
         a_in[0] = 8'sd2; a_in[1] = 8'sd3;
         b_in[0] = 8'sd7; b_in[1] = 8'sd6;
-        #(CLK_PERIOD);
+        @(posedge clk);
 
-        // Cycle 2
-        // A: row 0 done, row 1 gets col 1
-        // B: col 0 done, col 1 gets row 1
-        $display("[Cycle 2] Pumping: A(1,1)=4, B(1,1)=8");
+        // Cycle 2: A(1,1)=4, B(1,1)=8
+        @(negedge clk);
         a_in[0] = 8'sd0; a_in[1] = 8'sd4;
         b_in[0] = 8'sd0; b_in[1] = 8'sd8;
-        #(CLK_PERIOD);
+        @(posedge clk);
 
-        // Cycle 3
-        // All inputs pumped, wait for last MAC to finish in PE(1,1)
-        $display("[Cycle 3] Pumping: Zeros (Waiting for final MACs)");
+        // Cycle 3: Flush zeros so PE(1,1) completes final MAC
+        @(negedge clk);
         a_in[0] = 8'sd0; a_in[1] = 8'sd0;
         b_in[0] = 8'sd0; b_in[1] = 8'sd0;
-        #(CLK_PERIOD);
+        @(posedge clk);
 
-        // Cycle 4
-        // Array compute is fully done
-        $display("[Cycle 4] Compute complete. Transition to drain.");
+        @(negedge clk);
         en = 0;
-        #(CLK_PERIOD);
 
-        // ---------------------------------------------------------
-        // DRAIN PHASE
-        // ---------------------------------------------------------
+        // Drain Phase: Row 1 is already at bottom boundary acc_out before first drain clock edge
         drain = 1;
-        
-        // First drain cycle will shift the bottom accumulators out
-        // PE(1,0) and PE(1,1) represent the second row of the resulting matrix C
-        #(CLK_PERIOD);
+        #1;
         $display("[Drain 1] acc_out[0] = %0d (Expected 43), acc_out[1] = %0d (Expected 50)", acc_out[0], acc_out[1]);
         if (acc_out[0] !== 32'sd43 || acc_out[1] !== 32'sd50) begin
             $display("  -> FAILED: Drain 1 mismatch.");
+            errors++;
         end else begin
             $display("  -> PASSED: Row 1 of C is correct.");
         end
 
-        // Second drain cycle will shift the top accumulators out
-        // PE(0,0) and PE(0,1) represent the first row of the resulting matrix C
-        #(CLK_PERIOD);
+        // First drain clock shifts Row 0 into bottom row
+        @(posedge clk);
+        #1;
         $display("[Drain 2] acc_out[0] = %0d (Expected 19), acc_out[1] = %0d (Expected 22)", acc_out[0], acc_out[1]);
         if (acc_out[0] !== 32'sd19 || acc_out[1] !== 32'sd22) begin
             $display("  -> FAILED: Drain 2 mismatch.");
+            errors++;
         end else begin
             $display("  -> PASSED: Row 0 of C is correct.");
         end
 
+        @(negedge clk);
         drain = 0;
-        #(CLK_PERIOD);
 
         $display("=================================================");
-        $display("          2x2 SYSTOLIC ARRAY TESTS END           ");
+        if (errors == 0) begin
+            $display("          2x2 SYSTOLIC ARRAY PASSED              ");
+        end else begin
+            $display("          2x2 SYSTOLIC ARRAY FAILED (%0d)        ", errors);
+            $fatal(1, "systolic_array_2x2_tb failed");
+        end
         $display("=================================================");
         $finish;
     end
