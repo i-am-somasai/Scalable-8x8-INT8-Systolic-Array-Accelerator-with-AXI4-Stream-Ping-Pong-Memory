@@ -1,168 +1,163 @@
-# Scalable 8x8 INT8 Systolic Array Accelerator
+# Scalable INT8 systolic array accelerator
 
-An open-source, parameterized, **output-stationary** matrix-multiplication accelerator written in SystemVerilog, featuring signed INT8 MACs, INT32 accumulators, arbitrary multi-K tiling, ping-pong double buffering, and AXI4-Stream interfaces.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
----
+An output-stationary INT8 matrix-multiplication accelerator in SystemVerilog with signed INT32 accumulation, multi-K tiling, ping-pong tile buffers, and AXI4-Stream interfaces, verified in simulation and routed on SKY130.
 
-## Architecture Overview
+## Results at a glance
+
+| Check | Outcome |
+|---|---|
+| RTL tests (`Icarus Verilog 14.0`, `Verilator 5.055`, `numpy 2.4.6`) | 6/6 unit testbenches and 1,008 transactions (2,552 K-tiles) passed with 0 mismatches |
+| Assertions and coverage (`Verilator --assert --coverage`) | 7 `assert property` checks active (0 failures), 5/5 `cover property` points hit |
+| SKY130 synthesis (`Yosys 0.71+77`, `sky130_fd_sc_hd__tt_025C_1v80`) | 69,793 cells, 592,694.69 um^2 standard-cell area, 0 latches (memories as flip-flops) |
+| Post-route timing at 100 MHz (typical corner only, `tt_025C_1v80`) | Worst setup slack +0.293 ns, worst hold slack +0.001 ns, 670,131 um^2 at 51% utilization, ~46.0 mW power estimate |
+| Detailed route DRC (`OpenROAD v2.0-17598` + OpenRCX) | 0 DRC violations in a 1,167.65 x 1,167.65 um die |
+
+## Architecture
 
 ```text
                        +------------------------+
 s_axis (64-bit) ------>|   axi_stream_input     |
 (A^T then B tiles)     | (FSM, no skid buffer)  |
                        +-----------+------------+
-                                   | wr_en_a/b, wr_addr, load_done/is_last
+                                   | wr_en_a/b, wr_addr_a/b, load_done/is_last
                                    v
 +----------------------+   +-------+------------+   +------------------------+
 | accelerator_         |<->| buffer_controller  |<->| ping_pong_buffer (A/B) |
-| controller (FSM)     |   | (load/compute ptr) |   | (2x dual-bank SRAM)    |
+| controller (FSM)     |   | (load/compute ptr) |   | (2 dual-bank memories) |
 +----------+-----------+   +--------------------+   +-----------+------------+
            | array_en/clear/drain                               | rd_data_a/b
            |                                                    v
            |               +------------------------------------+----+
-           |               |   array_feeder (A & B triangular skew)  |
+           |               |   array_feeder (A and B triangular skew)|
            |               +--------------------+--------------------+
            |                                    | skewed_a_flat, skewed_b_flat
            |                                    v
            |               +--------------------+--------------------+
-           |               |  systolic_array (NxN Output-Stationary) |
+           |               |  systolic_array (NxN output-stationary) |
            |               |  INT8 x INT8 -> INT32 acc (row drain)   |
            |               +--------------------+--------------------+
            |                                    | flat_acc_out (256-bit)
            v                                    v
-           +-------------->|  axi_stream_output (2-entry Skid Buf)  |---> m_axis (256-bit)
+           +-------------->|  axi_stream_output (2-entry skid buf)  |---> m_axis (256-bit)
                            +----------------------------------------+
 ```
 
-### Implemented Features
-- **Parameterized Square Systolic Array:** `ARRAY_ROWS == ARRAY_COLS` (`8x8` default; verified at `4x4`, `8x8`, `16x16`, and `21x21`; elaboration-time `$error` if `ARRAY_ROWS != ARRAY_COLS`). `AXIS_DATA_WIDTH` and `M_AXIS_WIDTH` derive automatically from array dimensions and data widths.
-- **Signed INT8 MACs & INT32 Accumulators:** Output-stationary PEs accumulate `INT8 x INT8` products in signed 32-bit registers and stream raw INT32 outputs row-by-row during `DRAIN` (no post-MAC quantization/ReLU).
-- **Multi-K Matrix Tiling:** `s_axis_tlast` on the final beat of Matrix B marks the final K-tile (`load_is_last`), allowing arbitrary K-tile accumulation before draining.
-- **Ping-Pong Double Buffering:** Decoupled `load_ptr` and `compute_ptr` in `buffer_controller` allow simultaneous loading of tile `k+1` while computing tile `k`.
-- **AXI4-Stream I/O (Output Skid Buffer):** `axi_stream_output` implements a 2-entry skid buffer (`data_reg` + `skid_data_reg`) for zero-bubble `m_axis_tready` backpressure. `axi_stream_input` uses registered FSM handshaking (`s_axis_tready`) without an input skid buffer.
-- **Golden Model (NumPy + Pure-Python Fallback):** `python/generate_vectors.py` uses NumPy when installed and falls back automatically to pure Python, generating **1,008** transactions (`8` directed corner/boundary cases + `1,000` randomized multi-K transactions with `K` in `1..4`, totaling `2,552` K-tiles).
+| Module | Role |
+|---|---|
+| `systolic_accelerator_top` | Structural top wrapper, square parameter check, `rd_phase` alignment |
+| `axi_stream_input` | AXI4-Stream slave receiver for A^T then B tiles, no skid buffer |
+| `axi_stream_output` | AXI4-Stream master transmitter with 2-entry output skid buffer |
+| `buffer_controller` | Decoupled `load_ptr` and `compute_ptr` bank valid/last handshake |
+| `ping_pong_buffer` | Dual-bank synchronous memory for tile overlap |
+| `accelerator_controller` | Control FSM (`IDLE`, `INIT`, `COMPUTE`, `DRAIN`) and clear/drain sequencing |
+| `array_feeder` | Triangular shift registers delaying lane `i` by `i` cycles |
+| `systolic_array` | Parameterized NxN mesh connecting PE boundaries |
+| `systolic_array_2x2` | Fixed 2x2 bring-up variant used by unit tests |
+| `systolic_pe` | Leaf signed INT8 multiplier and 32-bit accumulator with drain shift |
 
----
+## Key features
 
-## Quick Start
+- Parameterized square PE arrays (`ARRAY_ROWS == ARRAY_COLS`, checked at elaboration via `$error`) with automatic AXI width derivation.
+- Output-stationary dataflow keeping partial sums stationary inside PEs and draining rows vertically without an output de-skew network.
+- Multi-K tiling controlled by `s_axis_tlast` on the final beat of matrix B before draining raw INT32 results.
+- Dual-bank ping-pong buffers allowing tile `k+1` to stream in over `s_axis` while tile `k` executes.
+- Output 2-entry skid buffer handling arbitrary `m_axis_tready` backpressure; `axi_stream_input` uses registered FSM handshaking.
+- Golden reference in `python/generate_vectors.py` using NumPy when installed and an automatic pure-Python fallback.
 
-Ensure you have `iverilog` and `python3` installed, `verilator` (needed for `make lint` and `scripts/regress.sh`), and optionally `yosys` and `numpy` (`pip install -r requirements.txt`):
+## Quick start
+
+Requirements: `iverilog` and `python3` for unit tests and system simulation, `verilator` for `make lint` and `scripts/regress.sh`, and optionally `yosys` and `numpy` (`pip install -r requirements.txt`).
 
 ```bash
 git clone https://github.com/i-am-somasai/Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory.git
 cd Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory
 
-make lint   # Verilator -Wall strict lint check
-make test   # Run all 6 unit testbenches (PE, 2x2, 8x8 array, array_feeder, ping-pong, AXI-Stream)
-make sim    # Generate 1,008 multi-K vectors, simulate top RTL, compare INT32 outputs
+make lint              # Verilator -Wall across all RTL
+make test              # Run unit testbenches
+make sim               # Generate vectors, simulate top RTL, compare INT32 outputs
+bash scripts/regress.sh  # Run Icarus Verilog and Verilator (--assert --coverage)
 ```
 
-To run the full Icarus Verilog + Verilator (`--assert --coverage`) regression suite:
+## ASIC flow
+
+Synthesis, timing analysis, and OpenROAD P&R resolve SKY130A from `$PDK_ROOT`, `~/.volare`, `~/.ciel`, or `/usr/share/pdk/sky130A` (when absent, `make synth` runs generic Yosys synthesis). OpenROAD `v2.0-17598` (`openroad_2.0-17598-ga008522d8_amd64-ubuntu-22.04.deb`) provides `openroad` and `sta`. On my machine `~/tools/environment` is a small script that adds the extracted OpenROAD binaries to `PATH`; it is not part of the repository, so replace that line with your OpenROAD install path.
+
 ```bash
-bash scripts/regress.sh
-```
-*(Pass `+DUMP_VCD` to `vvp` if you want to generate `accelerator.vcd` for GTKWave.)*
-
----
-
-## Reproduce synthesis and P&R
-
-**Required tools and PDK:**
-- `yosys` (tested with `0.71+77` from OSS CAD Suite)
-- Prebuilt OpenROAD `v2.0-17598` (`openroad_2.0-17598-ga008522d8_amd64-ubuntu-22.04.deb` from the Precision Innovations OpenROAD `2024-12-14` GitHub release), which includes both `openroad` and `sta` (`OpenSTA 2.6.0`); add both binaries to `PATH` (in this audit `~/tools/environment` is a local machine helper for that extracted package and is not included in the repository)
-- SKY130A PDK (`sky130_fd_sc_hd` `.lib`/`.lef`/`.tlef` and `rules.openrcx.sky130A.nom.magic`) in `$PDK_ROOT` or `~/.volare` (resolved automatically by `synth/synth.tcl`, `synth/sta.tcl`, and `synth/openroad_flow.tcl`)
-
-**Commands:**
-```bash
-# Ensure both openroad and sta are on PATH (replace ~/tools/environment with your OpenROAD v2.0-17598 install path)
 source ~/tools/environment
-
-# 1. Synthesize RTL to SKY130 gate-level netlist (~2 s)
-make synth
-
-# 2. Optional pre-route OpenSTA diagnostic (<1 s, unbuffered netlist)
-sta synth/sta.tcl
-
-# 3. Run full OpenROAD P&R + OpenRCX extraction + post-route STA (~49 min)
-openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
+make synth                                              # ~2 s -> synth_netlist.v
+sta synth/sta.tcl                                       # <1 s diagnostic on unbuffered netlist
+openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl  # ~49 min -> openroad/ and reports/
 ```
 
-**Expected runtime & outputs:**
-- **Runtime:** `~2 s` for `make synth`, `<1 s` for `sta synth/sta.tcl`, and `~49 min` (`48m53s` measured) for `openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl` (capped at `4` threads for `6.6 GiB` RAM hosts; `~3.38 GiB` peak memory during detailed route).
-- **Outputs:** `synth_netlist.v` (gitignored); post-route timing/power/DRC reports in `reports/openroad_*.rpt` and pre-route diagnostic setup report in `reports/sta_setup.rpt` (small summary text files committed; `reports/sta_{hold,power,wns,tns}.rpt` gitignored); routed DEF, gate-level Verilog, and extracted SPEF in `openroad/route.def`, `openroad/route.v`, and `openroad/route.spef` (gitignored).
+See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/asic_flow.md) for details and report references.
 
----
+## What was run and what was not
 
-## Repository Structure
+| Check | Status | Scope and notes |
+|---|---|---|
+| `make sim` (pure Python and NumPy) | PASS | Full RTL simulation with randomized stalls and mid-`LOAD_A`/`COMPUTE`/`DRAIN` resets |
+| `scripts/regress.sh` (Verilator coverage) | PASS | Same system stimulus under Verilator `--assert --coverage` |
+| `make test` and `make lint` | PASS | Unit testbench suite passes; 0 lint warnings under Verilator `-Wall` |
+| Parameter scaling sweep | PASS | Verified at 4x4, 8x8, 16x16, and 21x21; 4x8 fails elaboration as intended |
+| `make synth` (Yosys + SKY130) | PASS | Standard-cell netlist in `reports/synth_stats.txt` (both PDK and generic paths work) |
+| `sta synth/sta.tcl` | DIAGNOSTIC ONLY | Pre-route unbuffered check: `-321.16 ns` WNS from `acc_ctrl_inst/_092_/Y` (`array_drain`) and `axi_out_inst/_2324_/Y` (`_0518_`) in [reports/sta_setup.rpt](reports/sta_setup.rpt) |
+| `openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl` | PASS | Full placement, CTS, routing, and OpenRCX at `tt_025C_1v80` typical corner only |
+| LVS, Magic DRC/GDS, `ss`/`ff` corners | NOT RUN | Nominal typical-corner flow only; DEF/Verilog/SPEF under `openroad/` stay untracked |
+| FPGA synthesis and board bring-up | NOT PRESENT | No `.xdc` file or Vivado flow in this repository |
+
+## Limitations and future work
+
+- `axi_stream_input` has no input skid buffer, unlike `axi_stream_output`.
+- Output words leave as raw INT32 sums with no hardware quantization, saturation, or ReLU stage.
+- Only square arrays are supported (`ARRAY_ROWS == ARRAY_COLS`).
+- Multi-corner STA (`ss`/`ff`), GDS/LVS, compiled SRAM macros for `ping_pong_buffer`, and FPGA flow files remain future work.
+
+## Repository structure
 
 ```text
 .
-├── Makefile                      # Unified targets: sim, test, lint, synth, clean
-├── LICENSE                       # MIT License
-├── requirements.txt              # Optional Python dependencies (numpy)
+├── .github/workflows/ci.yml
+├── .gitignore
+├── LICENSE
+├── Makefile
+├── README.md
+├── requirements.txt
+├── docs/                          # README, architecture, asic_flow, axi4_stream, build_and_run,
+│                                  # limitations_and_future_work, module_documentation,
+│                                  # ping_pong_buffer, systolic_dataflow, verification
+├── openroad/.gitkeep
+├── python/                        # compare_results.py, generate_vectors.py, golden_model.py
+├── reports/                       # openroad_{drc,hold,power,setup,whs,wns}.rpt,
+│                                  # openroad_utilization.txt, sta_setup.rpt, synth_stats.txt
 ├── rtl/
-│   ├── pe/systolic_pe.sv         # Signed INT8 MAC + INT32 accumulator PE
-│   ├── array/                    # Parameterized systolic_array.sv + 2x2 bring-up variant
-│   ├── memory/                   # ping_pong_buffer.sv & buffer_controller.sv
-│   ├── control/                  # array_feeder.sv (skew) & accelerator_controller.sv (FSM)
-│   ├── axi/                      # axi_stream_input.sv & axi_stream_output.sv (skid buffer)
-│   └── top/systolic_accelerator_top.sv
-├── tb/
-│   ├── pe_tb.sv                  # Unit TB: PE signed math, clear, stall, drain
-│   ├── systolic_array_2x2_tb.sv  # Unit TB: 2x2 manual wavefront & drain
-│   ├── systolic_array_tb.sv      # Unit TB: 8x8 parameterized array
-│   ├── array_feeder_tb.sv        # Unit TB: triangular skew (0..7 cycles) & stall
-│   ├── ping_pong_tb.sv           # Unit TB: double-buffer overlap & is_last swap
-│   ├── axi_stream_tb.sv          # Unit TB: AXI input load & output skid buffer
-│   └── accelerator_tb.sv         # System TB: mid-LOAD/COMPUTE/DRAIN resets + 1008 multi-K tx
-├── python/
-│   ├── golden_model.py           # INT8->INT32 matmul reference (NumPy + pure Python)
-│   ├── generate_vectors.py       # Generates 1,008 multi-K hex vector sets
-│   └── compare_results.py        # Byte-for-byte C_exp.hex vs C_rtl.hex comparator
-├── verification/
-│   └── golden_vectors/           # Committed 8-tx reference hex vectors
-├── synth/
-│   ├── constraints.sdc           # 100 MHz (10 ns) SDC constraints
-│   ├── synth.tcl                 # Yosys SKY130 synthesis (resolves $PDK_ROOT / ~/.volare)
-│   ├── sta.tcl                   # Pre-route OpenSTA diagnostic script (SKY130 tt)
-│   └── openroad_flow.tcl         # Executable SKY130 OpenROAD P&R + OpenRCX flow
-├── scripts/
-│   └── regress.sh                # Icarus + Verilator (--assert --coverage) regression
-├── docs/                         # Detailed architecture, verification, and ASIC docs
-├── reports/                      # Generated STA/OpenROAD text reports
-└── openroad/                     # Generated P&R DEF/Verilog/SPEF outputs (gitignored)
+│   ├── array/                     # systolic_array.sv, systolic_array_2x2.sv
+│   ├── axi/                       # axi_stream_input.sv, axi_stream_output.sv
+│   ├── control/                   # accelerator_controller.sv, array_feeder.sv
+│   ├── memory/                    # buffer_controller.sv, ping_pong_buffer.sv
+│   ├── pe/                        # systolic_pe.sv
+│   └── top/                       # systolic_accelerator_top.sv
+├── scripts/regress.sh
+├── synth/                         # constraints.sdc, openroad_flow.tcl, sta.tcl, synth.tcl
+├── tb/                            # accelerator_tb, array_feeder_tb, axi_stream_tb, pe_tb,
+│                                  # ping_pong_tb, systolic_array_2x2_tb, systolic_array_tb
+└── verification/golden_vectors/   # A.hex, B.hex, C_exp.hex, K_tiles.hex
 ```
 
----
+## Documentation index
 
-## What Was Run vs Not Run (Measured Results)
-
-| Check / Flow | Tool | Status | Measured Result / Notes |
-|---|---|---|---|
-| System Simulation (`make sim`) — Pure-Python | Icarus Verilog `14.0` + `compare_results.py` | **PASS** | `1,008` transactions (`2,552` K-tiles, `K` in `1..4`), mid-`LOAD_A`/`COMPUTE`/`DRAIN` resets, random AXI stalls, `0` mismatches |
-| System Simulation (`make sim`) — NumPy | Icarus Verilog `14.0` + `numpy 2.4.6` | **PASS** | `1,008` transactions (`2,552` K-tiles), `0` mismatches; `100`-matrix cross-check matches pure-Python `0` diff |
-| System Simulation (`regress.sh`) | Verilator `5.055` (`--assert --coverage`) | **PASS** | `1,008` transactions, `0` mismatches, `7` SVAs active (`0` failures), `5/5` `cover property` points hit |
-| Unit Testbenches (`make test`) | Icarus Verilog `14.0` | **PASS** | `6/6` unit TBs pass (`pe_tb`, `systolic_array_2x2_tb`, `systolic_array_tb`, `array_feeder_tb`, `ping_pong_tb`, `axi_stream_tb`) |
-| Strict Lint (`make lint`) | Verilator `5.055` (`-Wall`) | **PASS** | `0` warnings across all RTL (`-Wall`, no `-Wno-*` flags) |
-| Parameter Scaling (`4x4`, `8x8`, `16x16`, `21x21`) | Icarus Verilog `14.0` | **PASS** | All 4 square sizes pass overriding only `ARRAY_ROWS`/`ARRAY_COLS`; `4x8` cleanly errors at elaboration |
-| ASIC Synthesis (`make synth`) | Yosys `0.71+77` (`sky130_fd_sc_hd__tt_025C_1v80`) | **PASS** | `69,793` standard cells, `592,694.69 um^2` standard-cell area (`24.52%` sequential), `0` latches; SRAMs mapped to FFs |
-| Pre-Route Timing (`sta synth/sta.tcl`) | OpenSTA `2.6.0` | **DIAGNOSTIC ONLY (not a timing result)** | Pre-route unbuffered Yosys netlist at `10.0 ns`: `WNS = -321.16 ns`, `TNS = -1,069,456.25 ns`, `~27.4 mW` estimated power; dominated by unbuffered high-fanout driver pins `acc_ctrl_inst/_092_/Y` (net `array_drain` / `internal_valid`, `218.020 ns`) and `axi_out_inst/_2324_/Y` (net `_0518_`, `106.252 ns`) per [reports/sta_setup.rpt](reports/sta_setup.rpt) |
-| Place & Route (`openroad -threads 4 -exit synth/openroad_flow.tcl`) | OpenROAD `v2.0-17598` + OpenRCX (`sky130_fd_sc_hd`) | **PASS** | `670,131 um^2` standard-cell area (`51%` utilization; `1,167.65 x 1,167.65 um` / `~1.36 mm^2` die), `0` GRT overflow, `0` DRT DRC violations (`1,730,810 um` WL, `498,385` vias). Post-route (`10.0 ns` / `100 MHz`, typical corner only (`tt_025C_1v80`)): worst setup slack `+0.293 ns`, no violations (`TNS = 0.00 ns`), worst hold slack `+0.001 ns`, `~46.0 mW` estimated total power |
-| FPGA Bring-up | Vivado / `.xdc` | **NOT PRESENT** | Out of scope (project targets RTL verification & SKY130 ASIC flow only) |
-| Signoff checks (LVS, DRC/GDS, ss/ff corners) | Magic / Netgen / `ss`/`ff` corners | **NOT RUN** | Flow covers typical corner only (`tt_025C_1v80`); Magic DRC/GDS, Netgen LVS, and `ss`/`ff` PVT corners not run |
-
----
-
-## Assertions, Coverage & Known Limitations
-
-- **SVA & Coverage:** `7` `assert property` assertions (`axi_stream_input.sv`, `axi_stream_output.sv`, `accelerator_controller.sv`, `systolic_accelerator_top.sv`) and `5` `cover property` checks (`tb/accelerator_tb.sv`) are wrapped in `` `ifndef __ICARUS__ `` and execute under Verilator `--assert --coverage` or commercial SV simulators.
-- **Output-Stationary Only:** CNN workloads require software `im2col` lowering. Outputs are raw signed 32-bit integers (`256` bits per 8-element row); quantization/ReLU is left to downstream software or DMA post-processing.
-- **Accumulator Range:** Accumulating more than `131,071` consecutive MACs of worst-case `(-128)*(-128)` will overflow signed INT32.
-
-See [docs/README.md](docs/README.md) for detailed design and flow documentation.
-
----
+- [docs/README.md](docs/README.md) - Documentation index
+- [docs/architecture.md](docs/architecture.md) - Block diagram, hierarchy, and design choices
+- [docs/systolic_dataflow.md](docs/systolic_dataflow.md) - Output-stationary dataflow and multi-K tiling
+- [docs/ping_pong_buffer.md](docs/ping_pong_buffer.md) - Dual-bank memory pointers and overlap
+- [docs/axi4_stream.md](docs/axi4_stream.md) - AXI4-Stream packing, `TLAST` framing, and skid buffer
+- [docs/module_documentation.md](docs/module_documentation.md) - Module interfaces and RTL conventions
+- [docs/verification.md](docs/verification.md) - Golden model, unit/system testbenches, assertions, and cover properties
+- [docs/build_and_run.md](docs/build_and_run.md) - Toolchain, simulation targets, and ASIC scripts
+- [docs/asic_flow.md](docs/asic_flow.md) - SKY130 synthesis, pre-route diagnostic STA, and OpenROAD P&R results
+- [docs/limitations_and_future_work.md](docs/limitations_and_future_work.md) - Hardware limits and missing checks
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is released under the [MIT License](LICENSE).
