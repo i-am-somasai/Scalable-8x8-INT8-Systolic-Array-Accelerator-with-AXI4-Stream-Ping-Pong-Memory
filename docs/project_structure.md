@@ -14,7 +14,6 @@ VLSI_project/
 │   ├── axi4_stream.md                <-- AXI Protocol integration
 │   ├── build_and_run.md              <-- Practical user instructions
 │   ├── design_tradeoffs.md           <-- Architectural decisions
-│   ├── interview_guide.md            <-- Q&A for VLSI interviews
 │   ├── limitations_and_future_work.md<-- Known boundaries and roadmap
 │   ├── module_documentation.md       <-- Detailed RTL module specs
 │   ├── physical_design.md            <-- OpenROAD flow documentation
@@ -47,11 +46,8 @@ VLSI_project/
 │   │   └── systolic_pe.sv            <-- Core multiply-accumulate unit
 │   └── top/
 │       └── systolic_accelerator_top.sv<-- Utilitarian wrapper
-├── scripts/                          <-- ASIC Flow automation
-│   ├── extract_ppa.py                <-- Parses logs to measure PPA
-│   ├── flow.tcl                      <-- OpenROAD Placement & Routing script
-│   ├── sta.tcl                       <-- OpenSTA script
-│   └── synthesis.tcl                 <-- Yosys synthesis script
+├── scripts/                          <-- Regression and flow automation
+│   └── regress.sh                    <-- Icarus + Verilator regression script
 ├── tb/
 │   └── accelerator_tb.sv             <-- Master integration testbench
 └── verification/                     <-- Working directory for simulation outputs

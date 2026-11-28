@@ -127,9 +127,7 @@ openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
 │   ├── sta.tcl                   # Pre-route OpenSTA diagnostic script (SKY130 tt)
 │   └── openroad_flow.tcl         # Executable SKY130 OpenROAD P&R + OpenRCX flow
 ├── scripts/
-│   ├── regress.sh                # Icarus + Verilator (--assert --coverage) regression
-│   ├── extract_ppa.py            # PPA report parser
-│   └── debug/                    # Archived bring-up & VCD inspection scripts
+│   └── regress.sh                # Icarus + Verilator (--assert --coverage) regression
 ├── docs/                         # Detailed architecture, verification, and ASIC docs
 ├── reports/                      # Generated STA/OpenROAD text reports
 └── openroad/                     # Generated P&R DEF/Verilog/SPEF outputs (gitignored)

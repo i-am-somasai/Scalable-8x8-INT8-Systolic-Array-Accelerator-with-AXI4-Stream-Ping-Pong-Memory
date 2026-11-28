@@ -29,4 +29,3 @@ This documentation is organized to take you from a high-level understanding of t
 ## Advanced
 * [Design Trade-offs](design_tradeoffs.md) - Discussions on array dimensions, INT8 precision, and resource utilization.
 * [Limitations & Future Work](limitations_and_future_work.md) - Known boundaries of the current implementation.
-* [Interview Guide](interview_guide.md) - Q&A covering the deep technical details of the design.

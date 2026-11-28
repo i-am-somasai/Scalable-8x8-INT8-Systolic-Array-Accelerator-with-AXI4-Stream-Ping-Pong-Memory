@@ -46,13 +46,8 @@ gtkwave accelerator.vcd &
   ```
   Outputs timing and power reports to `reports/` (requires `sta` installed and `synth_netlist.v` generated).
 
-- **Place & Route (OpenROAD, unexecuted in audit environment):**
+- **Place & Route (OpenROAD):**
   ```bash
-  openroad -exit synth/openroad_flow.tcl
+  openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
   ```
-  Writes routed DEF/Verilog to `openroad/` and reports to `reports/` (requires `openroad` installed).
-
-- **PPA Summary:**
-  ```bash
-  python3 scripts/extract_ppa.py
-  ```
+  Writes routed DEF/Verilog/SPEF to `openroad/` and reports to `reports/` (requires `openroad` installed).
