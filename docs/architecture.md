@@ -1,69 +1,75 @@
-# Hardware Architecture
+# Hardware architecture
 
-The accelerator is highly modular, ensuring strong isolation between bus protocols, memory management, FSM control, and the datapath.
+The accelerator splits bus interfacing, double-buffered tile storage, control, input skewing, and the MAC grid into separate SystemVerilog modules.
 
-## System-Level Block Diagram
+## System block diagram
 
 ```text
-    External DMA / CPU / Memory
-             │
-             │ AXI4-Stream (TDATA, TVALID, TREADY, TLAST)
-             ▼
-    ┌─────────────────────────┐
-    │                         │
-    │   axi_stream_input.sv   │   <-- Skids and de-couples external bus timing
-    │                         │
-    └────────┬────────────────┘
-             │ Handshake + Data
-             ▼
-    ┌─────────────────────────┐   ┌─────────────────────────┐
-    │                         │   │                         │
-    │  ping_pong_buffer.sv (A)│   │  ping_pong_buffer.sv (B)│ <-- Overlaps Load & Compute
-    │                         │   │                         │
-    └────────┬────────────────┘   └────────┬────────────────┘
-             │                             │
-             └───────────┬─────────────────┘
-                         │ 
-                         │ (Read by Controller)
-                         ▼
-    ┌───────────────────────────────────────────────┐
-    │                                               │
-    │          accelerator_controller.sv            │ <-- Master FSM (INIT, COMPUTE, DRAIN)
-    │                                               │
-    └────────────────────┬──────────────────────────┘
-                         │
-                         ▼
-    ┌───────────────────────────────────────────────┐
-    │                                               │
-    │               array_feeder.sv                 │ <-- Generates triangular data skew
-    │                                               │
-    └────────────────────┬──────────────────────────┘
-                         │
-                         ▼
-    ┌───────────────────────────────────────────────┐
-    │                                               │
-    │              systolic_array.sv                │ <-- 8x8 Grid of systolic_pe.sv
-    │                                               │
-    └────────────────────┬──────────────────────────┘
-                         │ 
-                         ▼
-    ┌─────────────────────────┐
-    │                         │
-    │  axi_stream_output.sv   │   <-- Skids array output to handle AXI backpressure
-    │                         │
-    └────────┬────────────────┘
-             │ AXI4-Stream
-             ▼
-    External DMA / CPU / Memory
+    External source (AXI4-Stream, 64-bit at 8x8)
+             |
+             v
+    +-------------------------+
+    |   axi_stream_input.sv   |   Input FSM (no skid buffer)
+    +------------+------------+
+                 | wr_en_a/b, wr_addr_a/b, load_done, load_is_last
+                 v
+    +-------------------------+   +-------------------------+
+    |  ping_pong_buffer (A)   |   |  ping_pong_buffer (B)   |  2 banks each
+    +------------+------------+   +------------+------------+
+                 |                             |
+                 +--------------+--------------+
+                                | rd_data_a, rd_data_b
+                                v
+    +-------------------------------------------------------+
+    |               accelerator_controller.sv               |  FSM: IDLE, INIT, COMPUTE, DRAIN
+    +---------------------------+---------------------------+
+                                | array_en, array_clear, array_drain
+                                v
+    +-------------------------------------------------------+
+    |               array_feeder.sv (A and B)               |  Triangular delay (0..N-1 cycles)
+    +---------------------------+---------------------------+
+                                | skewed_a_flat, skewed_b_flat
+                                v
+    +-------------------------------------------------------+
+    |                  systolic_array.sv                    |  NxN grid of systolic_pe
+    |   Output-stationary INT8 MAC, INT32 vertical drain    |
+    +---------------------------+---------------------------+
+                                | flat_acc_out (256-bit at 8x8)
+                                v
+    +-------------------------+
+    |  axi_stream_output.sv   |   2-entry skid buffer
+    +------------+------------+
+                 |
+                 v
+    External sink (AXI4-Stream, 256-bit at 8x8)
 ```
 
-## Architectural Hierarchy
+## Module hierarchy
 
-1. **`systolic_accelerator_top.sv`**: The top-level wrapper that instantiates all submodules and connects them. It exposes only the AXI4-Stream input and output interfaces to the outside world.
-2. **`buffer_controller.sv`**: The FSM that tracks the state of the ping-pong banks. It flips the `active_bank` only when the AXI interface finishes loading a tile AND the array finishes computing a tile.
-3. **`ping_pong_buffer.sv`**: Instantiated twice (once for A, once for B). Each contains two SRAM blocks. One block is connected to the AXI load interface, while the other is connected to the `accelerator_controller` read interface.
-4. **`accelerator_controller.sv`**: The FSM responsible for reading data from the compute buffer, driving it into the feeder, enabling the array, and flushing the accumulators when the math is done.
-5. **`array_feeder.sv`**: Instantiated twice. It contains a triangular array of shift registers to delay row/col $i$ by $i$ clock cycles.
-6. **`systolic_array.sv`**: The structural grid that wires together the 64 Processing Elements. Uses SystemVerilog `generate` loops to construct the 2D mesh dynamically based on parameters.
-7. **`systolic_pe.sv`**: The lowest-level leaf node. Contains the INT8 signed multiplier, INT32 accumulator, and pipeline registers.
-8. **`axi_stream_input.sv` / `axi_stream_output.sv`**: Protocol adapters that implement Skid buffering. This ensures that the array is completely shielded from external bus stalls and 1-cycle AXI combinational loops.
+1. `systolic_accelerator_top.sv`: Structural top-level wrapper exposing only clock, reset, `s_axis_*`, and `m_axis_*` ports. It enforces `ARRAY_ROWS == ARRAY_COLS` at elaboration time and derives `AXIS_DATA_WIDTH` and `M_AXIS_WIDTH` from the array dimensions.
+2. `axi_stream_input.sv`: Receives `ARRAY_ROWS` beats of transposed matrix `A` followed by `ARRAY_COLS` beats of matrix `B` per tile using registered FSM handshaking without an input skid buffer.
+3. `buffer_controller.sv`: Tracks bank validity (`bank0_valid`, `bank1_valid`), last-tile flags, and separate `load_ptr` and `compute_ptr` pointers so loading tile `k+1` overlaps computing tile `k`.
+4. `ping_pong_buffer.sv`: Instantiated once for `A` and once for `B`. Each holds two synchronous-read, synchronous-write memory banks (`bank0` and `bank1`).
+5. `accelerator_controller.sv`: Drives `INIT`, `COMPUTE`, and `DRAIN` sequences, delays `array_en` by one cycle to match synchronous memory reads, and stalls `DRAIN` when `internal_ready` is low.
+6. `array_feeder.sv`: Instantiated twice (`feeder_a` and `feeder_b`) to delay lane `i` by `i` cycles (`0..N-1`) under `array_en`.
+7. `systolic_array.sv`: Builds the parameterized `ARRAY_ROWS x ARRAY_COLS` PE grid (`4x4`, `8x8`, `16x16`, and `21x21` verified in simulation). There is no output de-skew stage because accumulators drain one full row per cycle.
+8. `systolic_pe.sv`: Leaf MAC cell holding an 8-bit signed multiplier feeding a 32-bit signed accumulator register (`acc_out`) with synchronous clear and vertical drain shifting.
+9. `axi_stream_output.sv`: Wraps the drain bus in a 2-entry skid buffer (`data_reg` and `skid_data_reg`) so downstream `m_axis_tready` stalls never drop a drained row.
+
+## Design choices
+
+### Array size (8x8 default)
+
+An 8x8 grid contains 64 PEs and gives 64 MACs/cycle peak compute density while keeping standard-cell area small enough to place and route on SKY130 at 100 MHz (`670,131 um^2` post-route standard-cell area at 51% utilization in a roughly `1.36 mm^2` die). Larger arrays increase peak throughput per tile boundary at the cost of routing area and lower utilization on matrices smaller than the array width; parameters allow scaling cleanly across verified square sizes (`4x4`, `8x8`, `16x16`, `21x21`).
+
+### Arithmetic format (signed INT8 to INT32)
+
+Signed 8-bit operands cut multiplier hardware cost compared with 16-bit integer or floating-point units. Each `INT8 x INT8` product fits in 16 signed bits and accumulates into a 32-bit signed register, avoiding intermediate overflow across multi-K tiles up to 131,071 consecutive worst-case `(-128)*(-128)` products. Outputs leave the array as raw 32-bit signed integers with no quantization, saturation, or ReLU logic in hardware.
+
+### Output-stationary dataflow
+
+Keeping partial sums inside each PE means intermediate partial results stay on chip across arbitrarily many K-tiles without streaming partial matrices back and forth over the AXI bus. Because every column drains row-by-row on the bottom edge during `DRAIN`, no inverse output de-skew buffer is needed. Matrix multiplication maps directly; 2D convolutions require software `im2col` lowering.
+
+### Double buffering and AXI framing
+
+Splitting each input tile memory into two banks doubles local buffer storage (`ping_pong_buffer`) so the input AXI channel can load tile `k+1` while the compute FSM reads tile `k`. On the output side, `axi_stream_output` absorbs downstream `m_axis_tready` deassertions with two register stages (`data_reg` and `skid_data_reg`) so the array drain FSM pauses cleanly between rows. On the input side, `axi_stream_input` applies `s_axis_tready` backpressure directly from its FSM rather than adding a third set of wide buffer registers.
