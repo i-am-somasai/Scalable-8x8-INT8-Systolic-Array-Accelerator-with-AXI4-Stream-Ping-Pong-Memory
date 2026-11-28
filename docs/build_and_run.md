@@ -1,53 +1,55 @@
-# How to Build and Run
+# Build, simulation, and ASIC tools
 
-## 1. Prerequisites
+## Toolchain requirements
 
-- **Simulation & Synthesis:** Icarus Verilog (`iverilog` / `vvp`), Verilator (`verilator`), Yosys (`yosys`). If using OSS CAD Suite, run `source ~/oss-cad-suite/environment`.
-- **Python:** `python3` (standard library fallback works out of the box; optionally install NumPy via `pip install -r requirements.txt` for faster vector generation).
-- **SKY130 PDK (for synthesis/STA/P&R):** Installed via Volare (`~/.volare`) or pointed to via `$PDK_ROOT`.
+| Tool | Purpose | Needed for |
+|---|---|---|
+| `iverilog` / `vvp` | SystemVerilog simulation | `make test`, `make sim`, `regress.sh` |
+| `python3` | Vector generation and comparison (`numpy` optional via `requirements.txt`) | `make sim`, `regress.sh` |
+| `verilator` | `-Wall` lint and `--assert --coverage` regression | `make lint`, `regress.sh` |
+| `make` | Build target orchestration | All `Makefile` targets |
+| `yosys` | RTL synthesis (`sky130_fd_sc_hd` when PDK is present, generic otherwise) | `make synth` |
+| `openroad`, `sta` | Pre-route STA diagnostic and SKY130 P&R + OpenRCX | `synth/sta.tcl`, `synth/openroad_flow.tcl` |
+| SKY130A PDK | `sky130_fd_sc_hd` `.lib`/`.lef`/`.tlef` and OpenRCX magic rules | SKY130 synthesis, STA, P&R |
+| `gtkwave` | Optional VCD waveform inspection | Viewing `accelerator.vcd` |
 
-## 2. Clone the Repository
+## Clone and run RTL checks
 
 ```bash
 git clone https://github.com/i-am-somasai/Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory.git
 cd Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory
+
+# If using OSS CAD Suite for iverilog, verilator, and yosys:
+source ~/oss-cad-suite/environment
+
+make lint   # Verilator --lint-only -Wall across all RTL (0 -Wno-* overrides)
+make test   # Compile and run all 6 unit testbenches with Icarus Verilog
+make sim    # Generate 1,008 multi-K vectors, simulate top RTL, compare INT32 outputs
 ```
 
-## 3. Lint, Unit Tests, and Full Simulation
+To run both Icarus Verilog and Verilator (`--assert --coverage`) end to end:
 
-```bash
-make lint   # Verilator --lint-only -Wall across all RTL (zero -Wno-* suppressions)
-make test   # Compiles and runs all 5 unit testbenches via Icarus Verilog
-make sim    # Generates 1,008 multi-K vectors, runs accelerator_tb, compares INT32 results
-```
-
-To run both Icarus Verilog and Verilator (`--assert --coverage`) end-to-end:
 ```bash
 bash scripts/regress.sh
 ```
 
-To dump waveforms (`accelerator.vcd`) for GTKWave:
+To dump `accelerator.vcd` for waveform debugging:
+
 ```bash
 vvp sim.vvp +DUMP_VCD
 gtkwave accelerator.vcd &
 ```
 
-## 4. ASIC Synthesis, STA, and P&R (`synth/`)
+## Run synthesis, STA, and P&R
 
-- **Synthesis (Yosys + SKY130):**
-  ```bash
-  make synth   # Runs yosys -c synth/synth.tcl -> writes synth_netlist.v
-  ```
-  `synth/synth.tcl` resolves `$PDK_ROOT` automatically or searches `~/.volare`.
+Synthesis, STA, and P&R scripts resolve the SKY130A PDK from `$PDK_ROOT`, `~/.volare/volare/sky130/versions/*/sky130A`, `~/.ciel/ciel/sky130/versions/*/sky130A`, or `/usr/share/pdk/sky130A`. If no PDK is present, `make synth` falls back to generic technology-independent Yosys synthesis.
 
-- **Static Timing Analysis (OpenSTA, unexecuted in audit environment):**
-  ```bash
-  sta synth/sta.tcl
-  ```
-  Outputs timing and power reports to `reports/` (requires `sta` installed and `synth_netlist.v` generated).
+OpenROAD `v2.0-17598` (`openroad_2.0-17598-ga008522d8_amd64-ubuntu-22.04.deb` from Precision Innovations' `2024-12-14` release) provides both `openroad` and `sta`. On my machine `~/tools/environment` is a small script that adds the extracted OpenROAD binaries (`openroad` and `sta`) to `PATH`; it is not part of the repository. Replace that line with your OpenROAD installation path:
 
-- **Place & Route (OpenROAD):**
-  ```bash
-  openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl
-  ```
-  Writes routed DEF/Verilog/SPEF to `openroad/` and reports to `reports/` (requires `openroad` installed).
+```bash
+source ~/tools/environment
+
+make synth                                              # ~2 s -> synth_netlist.v
+sta synth/sta.tcl                                       # <1 s pre-route unbuffered diagnostic
+openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl  # ~49 min -> openroad/ and reports/
+```
