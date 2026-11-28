@@ -1,61 +1,71 @@
-# Module-by-Module Documentation
+# Module documentation and RTL conventions
 
-This section provides a detailed breakdown of every significant SystemVerilog module in the repository.
+The design is written in IEEE 1800-2012 SystemVerilog for synthesis and simulation with Icarus Verilog, Verilator, Yosys, and OpenROAD.
 
-## 1. `systolic_accelerator_top.sv`
-* **Path:** `rtl/top/systolic_accelerator_top.sv`
-* **Purpose:** The outermost wrapper of the IP core. It instantiates the AXI wrappers, Ping-Pong buffers, array feeders, the systolic array, and the control FSMs, tying them all together into a unified accelerator.
-* **Parameters:** `AXIS_DATA_WIDTH` (default 64), `ARRAY_DIM` (default 8).
-* **Inputs:** `clk`, `rst`, `s_axis_tdata`, `s_axis_tvalid`, `s_axis_tlast`, `m_axis_tready`.
-* **Outputs:** `s_axis_tready`, `m_axis_tdata`, `m_axis_tvalid`, `m_axis_tlast`.
-* **Design Decision:** The top module contains absolutely no logic. It exists purely as a structural wrapper to ensure physical design tools can easily parse the hierarchy.
+## Coding conventions
 
-## 2. `systolic_pe.sv`
-* **Path:** `rtl/pe/systolic_pe.sv`
-* **Purpose:** The core Processing Element that executes the math.
-* **Parameters:** `DATA_WIDTH` (8), `ACC_WIDTH` (32).
-* **Inputs:** `a_in`, `b_in` (INT8 operands), `acc_in` (INT32 for drain phase), `en`, `clear`, `drain`.
-* **Outputs:** `a_out`, `b_out`, `acc_out`.
-* **Internal Operation:** 
-  1. Computes a signed 16-bit intermediate product (`a_in * b_in`).
-  2. If `en` is high, accumulates product into a 32-bit register (`acc_out`).
-  3. If `clear` is high, resets `acc_out` to 0.
-  4. If `drain` is high, acts as a vertical shift register (`acc_out <= acc_in`).
-  5. Registers `a_in` to `a_out` and `b_in` to `b_out` on every enabled cycle to propagate data across the array.
+- Parameters and `generate` loops build all array dimensions and delay chains from `ARRAY_ROWS`, `ARRAY_COLS`, `DATA_WIDTH`, and `ACC_WIDTH`. Square arrays (`ARRAY_ROWS == ARRAY_COLS`) are checked at elaboration time via `$error`, and square instantiations at `4x4`, `8x8`, `16x16`, and `21x21` are verified in simulation.
+- Operands and accumulators use explicit `signed` ports and local types (`ACC_WIDTH'(product)`) so multiplier outputs sign-extend cleanly before addition.
+- Control FSMs (`accelerator_controller.sv` and `axi_stream_input.sv`) separate registered state/counters (`always_ff`) from next-state/output logic (`always_comb`).
+- Flip-flops use synchronous active-high reset (`if (rst)` on `posedge clk`).
+- External AXI ports never feed combinational loops: `axi_stream_input` drives `s_axis_tready` from registered FSM states, and `axi_stream_output` registers outgoing beats through a 2-entry skid buffer.
 
-## 3. `systolic_array.sv`
-* **Path:** `rtl/array/systolic_array.sv`
-* **Purpose:** Dynamically generates the 2D grid of PEs based on parameters.
-* **Parameters:** `ARRAY_ROWS`, `ARRAY_COLS`, `DATA_WIDTH`, `ACC_WIDTH`.
-* **Internal Operation:** Uses standard SystemVerilog `generate` loops. It maps the flattened 1D input arrays (`a_in_flat`, `b_in_flat`) onto the 2D grid boundaries. It chains the output of PE(row, col) to PE(row, col+1) for `A`, and PE(row+1, col) for `B`. 
+## Module reference
 
-## 4. `array_feeder.sv`
-* **Path:** `rtl/control/array_feeder.sv`
-* **Purpose:** Generates the required triangular data skew to ensure systolic dataflow.
-* **Inputs:** `mem_data_in` (flat 64-bit row/col from memory).
-* **Outputs:** `skewed_data_out_flat` (skewed 64-bit row/col to array).
-* **Internal Operation:** Generates an array of shift registers. Index 0 has 0 delay. Index 1 has 1 cycle delay. Index 7 has 7 cycles of delay.
+### 1. `systolic_accelerator_top` (`rtl/top/systolic_accelerator_top.sv`)
 
-## 5. `accelerator_controller.sv`
-* **Path:** `rtl/control/accelerator_controller.sv`
-* **Purpose:** The Master FSM that drives the compute pipeline.
-* **Internal Operation:**
-  - `IDLE`: Waits for `compute_ready` from the buffer controller.
-  - `INIT`: Pulses `array_clear` for 1 cycle (only if `is_first_tile` is high) to zero the accumulators safely.
-  - `COMPUTE`: A 25-cycle sequence. Reads from the SRAM for 8 cycles. Asserts `array_en` to pump the data through the array. 
-  - `DRAIN`: An 8-cycle sequence. Asserts `array_drain` to shift the accumulators vertically down to the AXI output.
+Structural top-level wrapper connecting `axi_stream_input`, `buffer_controller`, two `ping_pong_buffer` instances, `accelerator_controller`, two `array_feeder` instances, `systolic_array`, and `axi_stream_output`.
 
-## 6. `ping_pong_buffer.sv`
-* **Path:** `rtl/memory/ping_pong_buffer.sv`
-* **Purpose:** Double-buffered local SRAM.
-* **Internal Operation:** Contains two distinct arrays (`bank0` and `bank1`). Uses `compute_bank_sel` to route the compute logic's read address to the correct bank, and `load_bank_sel` to route the AXI logic's write address to the other bank. Implements a strictly synchronous read to accurately model real ASIC SRAM macros.
+- Parameters: `ARRAY_ROWS` (`8`), `ARRAY_COLS` (`8`), `DATA_WIDTH` (`8`), `ACC_WIDTH` (`32`), `AXIS_DATA_WIDTH` (`ARRAY_ROWS * DATA_WIDTH`), `M_AXIS_WIDTH` (`ARRAY_COLS * ACC_WIDTH`).
+- Derived internal parameters: `ADDR_WIDTH = $clog2(ARRAY_ROWS)`. Elaboration fails with `$error` if `ARRAY_ROWS != ARRAY_COLS`.
+- Registers `rd_phase` by one cycle (`rd_phase_q`) so zero-masking on `flat_a_in` and `flat_b_in` matches the 1-cycle synchronous read latency of `ping_pong_buffer`.
+- Exposes `s_axis_*` and `m_axis_*` ports plus concurrent assertions `p_axi_in_stable` and `p_axi_out_stable` under `` `ifndef __ICARUS__ ``.
 
-## 7. `buffer_controller.sv`
-* **Path:** `rtl/memory/buffer_controller.sv`
-* **Purpose:** Acts as the semaphore/mutex manager for the ping-pong buffers.
-* **Internal Operation:** Listens for `load_done` from AXI, and `compute_done` from the FSM. Only when both are true (meaning a tile has been fully loaded AND the previous tile has been fully computed) does it flip the `active_bank` bit and lower `load_ready`/`compute_ready` until the next cycle.
+### 2. `systolic_pe` (`rtl/pe/systolic_pe.sv`)
 
-## 8. `axi_stream_input.sv` / `axi_stream_output.sv`
-* **Path:** `rtl/axi/`
-* **Purpose:** Protocol translators that shield the compute core from AXI bus irregularities.
-* **Internal Operation:** Implements a Skid Buffer (a 1-deep FIFO). This completely cuts combinational paths between `TREADY` and `TVALID`, ensuring the design effortlessly meets setup/hold timing during Physical Design while allowing seamless backpressure stalling.
+Single output-stationary MAC processing element.
+
+- Parameters: `DATA_WIDTH` (`8`), `ACC_WIDTH` (`32`).
+- Ports: `clk`, `rst`, `en`, `clear`, `drain`, `a_in`, `b_in`, `acc_in`, `a_out`, `b_out`, `acc_out`.
+- Behavior: Computes signed `a_in * b_in` (`2*DATA_WIDTH` bits) and sign-extends to `ACC_WIDTH`. When `clear` is high, resets `acc_out <= 0`. Else when `drain` is high, shifts `acc_out <= acc_in`. Else when `en` is high, accumulates `acc_out <= acc_out + product_ext`. Whenever `en || drain`, forwards `a_out <= a_in` and `b_out <= b_in`.
+
+### 3. `systolic_array` (`rtl/array/systolic_array.sv`) and `systolic_array_2x2` (`rtl/array/systolic_array_2x2.sv`)
+
+`systolic_array` constructs the parameterized `ARRAY_ROWS x ARRAY_COLS` grid of `systolic_pe` instances using flattened wire arrays (`a_wire_flat`, `b_wire_flat`, `acc_wire_flat`), tying the top row `acc_in` to zero and packing the bottom row `acc_out` values onto `flat_acc_out`.
+
+`systolic_array_2x2` is a fixed 2x2 structural variant used alongside `tb/systolic_array_2x2_tb.sv` to check direct PE interconnect and drain shifting at small scale.
+
+### 4. `array_feeder` (`rtl/control/array_feeder.sv`)
+
+Triangular shift-register network placed between each ping-pong read bus and the systolic array edges.
+
+- Parameters: `ARRAY_DIM` (`8`), `DATA_WIDTH` (`8`).
+- Lane `0` passes combinational data directly (`0` cycles delay). Lane `i` (`1 <= i < ARRAY_DIM`) passes through `i` shift stages clocked by `clk` under `en`.
+
+### 5. `accelerator_controller` (`rtl/control/accelerator_controller.sv`)
+
+Control FSM governing clear, memory read, compute flush, and drain cycles (`IDLE`, `INIT`, `COMPUTE`, `DRAIN`).
+
+- Parameters: `ARRAY_DIM` (`8`), `ADDR_WIDTH` (`3`). Derived count bound: `COMPUTE_LAST = 3 * ARRAY_DIM + 1` (`25` at 8x8).
+- `INIT`: Pulses `array_clear = 1` on the first tile of a matrix multiply (`is_first_tile = 1`).
+- `COMPUTE`: Reads memory (`rd_en`, `rd_phase`) for `ARRAY_DIM` cycles (`t_cnt < ARRAY_DIM`), raises `array_en` starting at `t_cnt > 0` to match the 1-cycle memory latency, and holds `array_en` until `t_cnt == COMPUTE_LAST`. Branches to `DRAIN` when `compute_is_last` is high, or returns `compute_done = 1` and `is_first_tile <= 0` for intermediate K-tiles.
+- `DRAIN`: Shifts rows out when `internal_ready` is high (`array_drain = 1`, `internal_valid = 1`), asserts `internal_last` and `compute_done` on `t_cnt == ARRAY_DIM - 1`, and resets `is_first_tile <= 1`. Contains assertion `p_array_clear`.
+
+### 6. `ping_pong_buffer` (`rtl/memory/ping_pong_buffer.sv`)
+
+Dual-bank synchronous storage (`bank0` and `bank1`).
+
+- Parameters: `WORD_WIDTH` (`64`), `DEPTH` (`8`), `ADDR_WIDTH` (`$clog2(DEPTH)`).
+- Writes `wr_data` into the bank selected by `load_bank_sel` on `wr_en`. Reads `rd_data` synchronously from `compute_bank_sel` on `rd_en` (driving zeros when `rd_en` is low).
+
+### 7. `buffer_controller` (`rtl/memory/buffer_controller.sv`)
+
+Tracks `bank0_valid`, `bank1_valid`, `bank0_is_last`, `bank1_is_last`, `load_ptr`, and `compute_ptr`. Drives `load_ready` when the target load bank is empty and `compute_ready` when the target compute bank is valid, flipping each pointer independently on `load_done && load_ready` and `compute_done && compute_ready`.
+
+### 8. `axi_stream_input` (`rtl/axi/axi_stream_input.sv`)
+
+Slave AXI4-Stream receiver (`AXIS_DATA_WIDTH`, `ARRAY_ROWS`, `ARRAY_COLS`, `ADDR_WIDTH`) with `IDLE`, `LOAD_A`, and `LOAD_B` states and no input skid buffer. Drives `s_axis_tready = 1` in `LOAD_A` and `LOAD_B`, writes `A` then `B` tiles, asserts `load_done` and captures `s_axis_tlast` into `load_is_last` on the final beat of `B`. Contains assertions `p_tdata_stable` and `p_tlast_stable`.
+
+### 9. `axi_stream_output` (`rtl/axi/axi_stream_output.sv`)
+
+Master AXI4-Stream transmitter (`M_AXIS_DATA_WIDTH = 256` default) implementing a 2-entry skid buffer (`data_reg` + `skid_data_reg`). Drives `internal_ready = !skid_valid_reg` and holds `m_axis_tdata`/`m_axis_tlast` stable under `m_axis_tready == 0`. Contains assertions `p_tdata_stable` and `p_tlast_stable`.
