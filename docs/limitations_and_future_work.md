@@ -1,17 +1,23 @@
-# Limitations and Future Work
+# Limitations and future work
 
-This project successfully implements a parameterized INT8 Systolic Array. However, to maintain honesty and clarity, we must separate what is currently implemented from what is theoretically possible.
+## Current design boundaries
 
-## Current Hardware Limitations
-* **INT32 Accumulation Bottleneck:** While the array natively supports multi-K tiling, accumulating into a 32-bit register means there is a mathematical limit before integer overflow occurs. For an 8x8 array with INT8 operands (max product 16,384), you can accumulate roughly 131,000 tiles before hitting the INT32 limit. 
-* **Output Stationary Rigidity:** Output stationary arrays are excellent for matrix multiplication but struggle with convolutions (CNNs) without complex data-unrolling in software (im2col). A future iteration could explore Weight-Stationary dataflow for better CNN support.
+- No input skid buffer: `axi_stream_output` has a 2-entry skid buffer for downstream `m_axis_tready` backpressure, while `axi_stream_input` applies `s_axis_tready` backpressure directly from its registered FSM with no input skid buffer.
+- Square arrays only: Top-level parameters allow `ARRAY_ROWS` and `ARRAY_COLS` scaling, verified at `4x4`, `8x8`, `16x16`, and `21x21`, but non-square arrays (`ARRAY_ROWS != ARRAY_COLS`) trigger an elaboration `$error`.
+- Raw INT32 outputs: No quantization, saturation, or ReLU logic follows the array accumulators. Downstream software or DMA logic must scale and clamp the 32-bit signed words if 8-bit activations are needed for a subsequent layer.
+- Accumulator range: With signed INT8 operands (max product `(-128)*(-128) = 16,384`), signed 32-bit accumulation holds up to `131,071` consecutive worst-case products before wrapping.
+- Dataflow mapping: Output-stationary matrix multiplication fits dense GEMM directly; 2D convolutions require software `im2col` lowering, and matrix `A` must be pre-transposed into columns before streaming.
+- Flip-flop memories in synthesis: `ping_pong_buffer` infers flip-flop arrays in SKY130 Yosys synthesis rather than instantiating compiled SRAM macros.
 
-## Environment Limitations (Testing/EDA)
-Because this project targets entirely open-source workflows (Icarus Verilog), some advanced EDA features are coded but cannot be executed in a standard Ubuntu/Icarus environment:
-* **Functional Coverage & SVAs:** The `covergroup` and `assert property` blocks are physically written in the code. However, Icarus Verilog does not support them. They are wrapped in `` `ifndef __ICARUS__ `` macros. To execute them, the user must port the simulation to a commercial tool (Questa/VCS) or compile with Verilator.
-* **ASIC Flow Execution:** The `scripts/` directory contains complete `.tcl` scripts for Yosys, OpenSTA, and OpenROAD. These cannot be executed unless the user has physically installed the massive SKY130 PDK on their machine and updated the file paths in the scripts.
+## Verification and physical flow limits
 
-## Future Work / Roadmap
-1. **Weight Stationary Mode:** Add a configuration register to allow the array to switch between Output Stationary and Weight Stationary dataflows.
-2. **Activation Functions:** Implement hardware ReLU or SiLU immediately after the output bus, before data is pushed back to memory.
-3. **Advanced Quantization:** Implement INT32-to-INT8 requantization logic at the output, allowing the accelerator to feed its outputs directly back into its inputs for multi-layer DNN inference without CPU intervention.
+- Simulation tools: Icarus Verilog ignores SystemVerilog `assert property` and `cover property` blocks, so those checks are guarded by `` `ifndef __ICARUS__ `` and execute under `verilator --assert --coverage`.
+- Corner coverage: OpenROAD P&R and OpenRCX post-route timing and power estimates cover the typical corner only (`sky130_fd_sc_hd__tt_025C_1v80`). Slow/fast (`ss`/`ff`) corner timing, Magic GDS/DRC, and Netgen LVS were not run.
+- No FPGA flow: No `.xdc` constraint file or Vivado project is included.
+
+## Possible next steps
+
+1. Replace the synthesized flip-flop buffers in `ping_pong_buffer.sv` with SKY130 SRAM macros (`sky130_sram_*`) to cut flip-flop and clock-tree power and area.
+2. Add an optional post-drain scaling, rounding, saturation, and ReLU stage before `axi_stream_output`.
+3. Run multi-corner STA (`ss`/`ff`), GDS stream-out, Magic DRC, and Netgen LVS.
+4. Generalize `accelerator_controller` and `axi_stream_input` to allow `ARRAY_ROWS != ARRAY_COLS`.
