@@ -1,6 +1,6 @@
 # Verification
 
-Verification uses six unit testbenches under `make test`, a full system AXI4-Stream testbench (`tb/accelerator_tb.sv`), a Python golden model with a pure-Python fallback, and Verilator runtime checks (`--assert --coverage`).
+Verification uses six unit testbenches under `make test`, a full system AXI4-Stream testbench (`tb/accelerator_tb.sv`), a Python golden model with a pure-Python fallback, and Verilator runtime checks (`--assert --coverage`). Local results were run with `Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, and `numpy 2.5.5`; CI runs `make lint`, `make test`, `make sim`, and `make synth` using Ubuntu's apt-packaged tool versions.
 
 ## Python golden model
 

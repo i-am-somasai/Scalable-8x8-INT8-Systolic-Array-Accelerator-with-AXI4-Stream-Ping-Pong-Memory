@@ -17,7 +17,7 @@ Every metric below comes directly from the committed report files in `reports/`:
 | Detailed route DRC violations | `0` violations | `reports/openroad_drc.rpt`, `reports/openroad_utilization.txt` |
 | OpenRCX extracted parasitics | `71,870` nets, `352,366` rsegs, `581,606` ccs | `reports/openroad_utilization.txt` |
 | Post-route worst setup slack (`tt_025C_1v80` only) | `+0.293 ns` (no setup violations, `TNS = 0.00 ns`) | `reports/openroad_setup.rpt`, `reports/openroad_wns.rpt`, `reports/openroad_utilization.txt` |
-| Post-route worst hold slack (`tt_025C_1v80` only) | `+0.001 ns` (no hold violations) | `reports/openroad_hold.rpt`, `reports/openroad_whs.rpt` |
+| Post-route worst hold slack (`tt_025C_1v80` only) | `+0.001 ns` (effectively zero margin; not signed off) | `reports/openroad_hold.rpt`, `reports/openroad_whs.rpt` |
 | Post-route power estimate (`tt_025C_1v80`, 100 MHz) | `46.0 mW` (`56.4%` sequential, `41.7%` clock, `1.9%` combinational) | `reports/openroad_power.rpt` |
 
 ## Synthesis (`synth/synth.tcl`)
@@ -44,4 +44,4 @@ Running `sta synth/sta.tcl` directly on the unbuffered Yosys netlist is a pre-ro
 
 ## Scope and missing checks
 
-Post-route timing (`+0.293 ns` setup slack, `+0.001 ns` hold slack) and power (`46.0 mW` estimate) are evaluated at the **typical corner only** (`tt_025C_1v80`). Slow (`ss`) and fast (`ff`) PVT corners, Magic GDS/DRC, Netgen LVS, IR drop, and FPGA synthesis/implementation were not run.
+Post-route timing (`+0.293 ns` setup slack, `+0.001 ns` hold slack) and power (`46.0 mW` estimate) are evaluated at the **typical corner only** (`tt_025C_1v80`). The `+0.001 ns` hold margin is effectively zero and is not signed off (`reports/openroad_whs.rpt` rounds this to `0.00`). Slow (`ss`) and fast (`ff`) PVT corners, Magic GDS/DRC, Netgen LVS, IR drop, and FPGA synthesis/implementation were not run.
