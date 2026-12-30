@@ -11,7 +11,7 @@ An output-stationary INT8 matrix-multiplication accelerator in SystemVerilog wit
 | RTL tests (`Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, `numpy 2.5.5`) | 6/6 unit testbenches and 1,008 transactions (2,552 K-tiles) passed with 0 mismatches |
 | Assertions and coverage (`Verilator --assert --coverage`) | 7 `assert property` checks active (0 failures), 5/5 `cover property` points hit |
 | SKY130 synthesis (`Yosys 0.71+77`, `sky130_fd_sc_hd__tt_025C_1v80`) | 69,793 cells, 592,694.69 um^2 standard-cell area, 0 latches (memories as flip-flops) |
-| Post-route timing at 100 MHz (typical corner only, `tt_025C_1v80`) | Worst setup slack +0.293 ns, worst hold slack +0.001 ns (effectively zero margin; not signed off), 670,131 um^2 at 51% utilization, ~46.0 mW power estimate |
+| Post-route timing at 100 MHz (typical corner only, `tt_025C_1v80`) | Worst setup slack +0.284 ns, worst hold slack +0.102 ns (`-hold_margin 0.10`; typical corner only, not signed off), 709,389 um^2 at 54% utilization, ~46.0 mW power estimate |
 | Detailed route DRC (`OpenROAD v2.0-17598` + OpenRCX) | 0 DRC violations in a 1,167.65 x 1,167.65 um die |
 
 Results above were measured locally with the tool versions listed. CI runs `make lint`, `make test`, `make sim`, and `make synth` using Ubuntu's apt-packaged tool versions. Slow/fast (`ss`/`ff`) corner STA, LVS, and GDS were not run.
