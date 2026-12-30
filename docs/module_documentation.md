@@ -14,9 +14,9 @@ The design is written in IEEE 1800-2012 SystemVerilog for synthesis and simulati
 
 ### 1. `systolic_accelerator_top` (`rtl/top/systolic_accelerator_top.sv`)
 
-Structural top-level wrapper connecting `axi_stream_input`, `buffer_controller`, two `ping_pong_buffer` instances, `accelerator_controller`, two `array_feeder` instances, `systolic_array`, and `axi_stream_output`.
+Structural top-level wrapper connecting `axi_stream_input`, `buffer_controller`, two `ping_pong_buffer` instances, `accelerator_controller`, two `array_feeder` instances, `systolic_array`, `output_requant`, and `axi_stream_output`.
 
-- Parameters: `ARRAY_ROWS` (`8`), `ARRAY_COLS` (`8`), `DATA_WIDTH` (`8`), `ACC_WIDTH` (`32`), `AXIS_DATA_WIDTH` (`ARRAY_ROWS * DATA_WIDTH`), `M_AXIS_WIDTH` (`ARRAY_COLS * ACC_WIDTH`).
+- Parameters: `ARRAY_ROWS` (`8`), `ARRAY_COLS` (`8`), `DATA_WIDTH` (`8`), `ACC_WIDTH` (`32`), `REQUANT_EN` (`0`), `REQUANT_SHIFT` (`0`), `RELU_EN` (`0`), `AXIS_DATA_WIDTH` (`ARRAY_ROWS * DATA_WIDTH`), `M_AXIS_WIDTH` (`(REQUANT_EN != 0) ? ARRAY_COLS * DATA_WIDTH : ARRAY_COLS * ACC_WIDTH`).
 - Derived internal parameters: `ADDR_WIDTH = $clog2(ARRAY_ROWS)`. Elaboration fails with `$error` if `ARRAY_ROWS != ARRAY_COLS`.
 - Registers `rd_phase` by one cycle (`rd_phase_q`) so zero-masking on `flat_a_in` and `flat_b_in` matches the 1-cycle synchronous read latency of `ping_pong_buffer`.
 - Exposes `s_axis_*` and `m_axis_*` ports plus concurrent assertions `p_axi_in_stable` and `p_axi_out_stable` under `` `ifndef __ICARUS__ ``.
@@ -66,6 +66,14 @@ Tracks `bank0_valid`, `bank1_valid`, `bank0_is_last`, `bank1_is_last`, `load_ptr
 
 Slave AXI4-Stream receiver (`AXIS_DATA_WIDTH`, `ARRAY_ROWS`, `ARRAY_COLS`, `ADDR_WIDTH`) with `IDLE`, `LOAD_A`, and `LOAD_B` states and no input skid buffer. Drives `s_axis_tready = 1` in `LOAD_A` and `LOAD_B`, writes `A` then `B` tiles, asserts `load_done` and captures `s_axis_tlast` into `load_is_last` on the final beat of `B`. Contains assertions `p_tdata_stable` and `p_tlast_stable`.
 
-### 9. `axi_stream_output` (`rtl/axi/axi_stream_output.sv`)
+### 9. `output_requant` (`rtl/axi/output_requant.sv`)
+
+Optional combinational post-drain requantization stage placed between `systolic_array` and `axi_stream_output`.
+
+- Parameters: `ARRAY_COLS` (`8`), `ACC_WIDTH` (`32`), `OUT_WIDTH` (`8`), `REQUANT_EN` (`0`), `REQUANT_SHIFT` (`0`), `RELU_EN` (`0`), `OUT_BUS_WIDTH` (`(REQUANT_EN != 0) ? ARRAY_COLS * OUT_WIDTH : ARRAY_COLS * ACC_WIDTH`).
+- When `REQUANT_EN == 0` (default), `data_out` passes `data_in` straight through with zero extra logic.
+- When `REQUANT_EN != 0`, widens each signed lane by 1 bit, adds `2^(REQUANT_SHIFT-1)` (when `REQUANT_SHIFT > 0`), performs arithmetic right shift by `REQUANT_SHIFT`, applies optional ReLU (`RELU_EN != 0`), and saturates to `[-2^(OUT_WIDTH-1), 2^(OUT_WIDTH-1)-1]`.
+
+### 10. `axi_stream_output` (`rtl/axi/axi_stream_output.sv`)
 
 Master AXI4-Stream transmitter (`M_AXIS_DATA_WIDTH = 256` default) implementing a 2-entry skid buffer (`data_reg` + `skid_data_reg`). Drives `internal_ready = !skid_valid_reg` and holds `m_axis_tdata`/`m_axis_tlast` stable under `m_axis_tready == 0`. Contains assertions `p_tdata_stable` and `p_tlast_stable`.
