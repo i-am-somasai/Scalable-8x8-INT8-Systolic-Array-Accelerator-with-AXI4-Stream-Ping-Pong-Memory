@@ -1,0 +1,31 @@
+Magic DRC summary for systolic_accelerator_top (Cycle 2 final)
+Source report: reports/magic_drc.rpt (untracked, 43K)
+Tool: Magic 8.3.722 (drc(full), euclidean on)
+PDK: sky130A (0fe599b2afb6708d281543108caf8310912f54af)
+DEF: openroad/route.def (44M, 328/328 ports connected, 114,886 fillers)
+GDS: openroad/route.gds (146M, untracked)
+Magic elapsed (GDS + DRC + SPICE extract): 1645 s (27m 25s)
+
+Raw coordinate entry count (COUNT): 1041
+Unique rule messages: 2
+
+Count   Share    Rule
+-----   -----    ----
+ 1040   99.90%   Metal3 minimum area < 0.24um^2 (met3.6)  [260 unique 1 um clusters]
+    1    0.10%   Metal2 width < 0.14um (met2.1)           [(506.160, 1076.400)-(506.230, 1076.470)]
+
+Comparison vs earlier run without filler_placement (COUNT=99497):
+- hvi.5    (HVI spacing < 0.7um):          49831 -> 0
+- nwell.2a (N-well spacing < 1.27um):      33058 -> 0
+- nwell.4  (N-well missing N+ tap):         7810 -> 0
+- LU.3     (P-diff to N-tap >= 15.0um):     5428 -> 0
+- nwell.1  (N-well width < 0.84um):         2483 -> 0
+- met3.6   (Metal3 min area < 0.24um^2):     887 -> 1040 (887 pre-fix -> 741 Cycle 1 -> 1040 Cycle 2)
+- met2.1   (Metal2 width < 0.14um):            0 -> 1
+
+Notes:
+- Adding filler_placement (sky130_fd_sc_hd__fill_8/4/2/1) eliminated all
+  98,610 N-well, HVI, and tap-distance entries.
+- Remaining met3.6 entries come from sliver edges around OpenROAD M2M3_PR /
+  M3M4_PR stacked-via transitions not flagged by OpenROAD's LEF check.
+  No manual GDS patching was performed.

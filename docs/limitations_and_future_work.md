@@ -12,12 +12,12 @@
 ## Verification and physical flow limits
 
 - Simulation tools: Icarus Verilog ignores SystemVerilog `assert property` and `cover property` blocks, so those checks are guarded by `` `ifndef __ICARUS__ `` and execute under `verilator --assert --coverage`.
-- Corner coverage: OpenROAD P&R and OpenRCX post-route timing and power estimates cover the typical corner only (`sky130_fd_sc_hd__tt_025C_1v80`). Slow/fast (`ss`/`ff`) corner timing, Magic GDS/DRC, and Netgen LVS were not run.
+- Corner and signoff coverage: Stage 8 OpenROAD timing uses nominal **global-route RC estimates** (not `route.spef`). At `tt_025C_1v80` (`100 MHz`), setup is `+0.037 ns` and hold is `+0.103 ns`; multi-corner checks (`synth/sta_corners.tcl`) fail `ss_100C_1v60` setup (`-8.934 ns`, `Fmax ≈ 52.82 MHz`), `ss` hold (`-0.371 ns`), and `ff_n40C_1v95` hold (`-0.153 ns`). Netgen LVS passes (`Circuits match uniquely.`, `0` top-level disconnected pins), and Magic DRC dropped from `99,497` to `1,041` entries (`1,040` `met3.6`, `1` `met2.1`, `0` N-well/HVI/tap). See [docs/asic_flow.md](asic_flow.md).
 - No FPGA flow: No `.xdc` constraint file or Vivado project is included.
 
 ## Possible next steps
 
 1. Revisit SKY130 SRAM macros (`sky130_sram_*`) only if buffer depth scales well past 8x8 (`DEPTH >= 128`); at 8x8 the [feasibility study](sram_feasibility.md) recommends **not** replacing the flip-flop buffers.
 2. Extend `output_requant.sv` with a multiplier or runtime-configurable shift/ReLU interface if per-channel scaling is needed.
-3. Run multi-corner STA (`ss`/`ff`), GDS stream-out, Magic DRC, and Netgen LVS.
+3. Close `ss`/`ff` multi-corner timing (or lower target frequency from `100 MHz` toward `~52.8 MHz`), perform true multi-corner RC signoff, and clear the remaining `1,040` `met3.6` + `1` `met2.1` Magic DRC entries.
 4. Generalize `accelerator_controller` and `axi_stream_input` to allow `ARRAY_ROWS != ARRAY_COLS`.

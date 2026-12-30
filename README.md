@@ -11,10 +11,10 @@ An output-stationary INT8 matrix-multiplication accelerator in SystemVerilog wit
 | RTL tests (`Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, `numpy 2.5.5`) | 7/7 unit testbenches and 1,008 transactions (2,552 K-tiles) passed with 0 mismatches |
 | Assertions and coverage (`Verilator --assert --coverage`) | 7 `assert property` checks active (0 failures), 5/5 `cover property` points hit |
 | SKY130 synthesis (`Yosys 0.71+77`, `sky130_fd_sc_hd__tt_025C_1v80`) | 69,793 cells, 592,694.69 um^2 standard-cell area, 0 latches (memories as flip-flops) |
-| Post-route timing at 100 MHz (typical corner only, `tt_025C_1v80`) | Worst setup slack +0.284 ns, worst hold slack +0.102 ns (`-hold_margin 0.10`; typical corner only, not signed off), 709,389 um^2 at 54% utilization, ~46.0 mW power estimate |
-| Detailed route DRC (`OpenROAD v2.0-17598` + OpenRCX) | 0 DRC violations in a 1,167.65 x 1,167.65 um die |
+| Post-route timing at 100 MHz (`tt_025C_1v80`, global-route RC) | Setup +0.037 ns, hold +0.103 ns (`-hold_margin 0.10`), 708,856 um^2 (54% util), ~45.6 mW; fails `ss` setup (-8.934 ns) & `ff` hold (-0.153 ns) — see [docs/asic_flow.md](docs/asic_flow.md) |
+| DRC and LVS (`OpenROAD v2.0-17598`, `Magic 8.3.722`, `Netgen 1.5.337`) | OpenROAD DRC: 0; Magic DRC: 1,041 (`0` N-well/HVI/tap, `1,040` `met3.6`, `1` `met2.1`); Netgen LVS: **Circuits match uniquely** (`0` top-level disconnected pins) |
 
-Results above were measured locally with the tool versions listed. CI runs `make lint`, `make test`, `make sim`, and `make synth` using Ubuntu's apt-packaged tool versions. Slow/fast (`ss`/`ff`) corner STA, LVS, and GDS were not run.
+Results above were measured locally with the tool versions listed. CI runs `make lint`, `make test`, `make sim`, `make sim-requant` (`RELU_EN=0` and `1`), and `make synth` using Ubuntu's apt-packaged tool versions. See [docs/asic_flow.md](docs/asic_flow.md) for the three-corner table and signoff summaries.
 
 ## Architecture
 
@@ -106,8 +106,9 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 | Parameter scaling sweep | PASS | Verified at 4x4, 8x8, 16x16, and 21x21; 4x8 fails elaboration as intended |
 | `make synth` (Yosys + SKY130) | PASS | Standard-cell netlist in `reports/synth_stats.txt` (both PDK and generic paths work) |
 | `sta synth/sta.tcl` | DIAGNOSTIC ONLY | Pre-route unbuffered check: `-321.16 ns` WNS from `acc_ctrl_inst/_092_/Y` (`array_drain`) and `axi_out_inst/_2324_/Y` (`_0518_`) in [reports/sta_setup.rpt](reports/sta_setup.rpt) |
-| `openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl` | PASS | Full placement, CTS, routing, and OpenRCX at `tt_025C_1v80` typical corner only |
-| LVS, Magic DRC/GDS, `ss`/`ff` corners | NOT RUN | Nominal typical-corner flow only; DEF/Verilog/SPEF under `openroad/` stay untracked |
+| `openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl` | PASS | Placement, CTS, routing (`-clean_patches`), fillers (`114,886`), powered netlist, and OpenRCX SPEF export (`tt_025C_1v80` timing uses global-route RC estimates; see [docs/asic_flow.md](docs/asic_flow.md)) |
+| `openroad -no_splash -exit synth/sta_corners.tcl` | FAILS `ss`/`ff` | Reproduces `tt` exactly (`+0.037` / `+0.103 ns`); `ss` setup `-8.934 ns` (`Fmax ≈ 52.82 MHz`), `ss` hold `-0.371 ns`, `ff` hold `-0.153 ns` (nominal global-route RC) |
+| `bash synth/gds_lvs.sh` (Magic `8.3.722`, Netgen `1.5.337`) | LVS PASS / DRC FINDINGS | `146 MB` GDS (untracked); Netgen LVS **`Circuits match uniquely.`** (`0` top-level disconnected pins); Magic DRC `COUNT=1,041` (`1,040` `met3.6`, `1` `met2.1`, `0` N-well/HVI/tap) |
 | FPGA synthesis and board bring-up | NOT PRESENT | No `.xdc` file or Vivado flow in this repository |
 
 ## Limitations and future work
@@ -115,7 +116,7 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 - `axi_stream_input` has no input skid buffer, unlike `axi_stream_output`.
 - Output words leave as raw INT32 sums by default; optional hardware shift/round/saturation/ReLU (`output_requant`, `REQUANT_EN=1`) is available at elaboration time (shift-only, no runtime control registers).
 - Only square arrays are supported (`ARRAY_ROWS == ARRAY_COLS`).
-- Multi-corner STA (`ss`/`ff`), GDS/LVS, and FPGA flow files remain future work. (SRAM macro replacement for `ping_pong_buffer` was evaluated and **not** recommended at 8x8; see [docs/sram_feasibility.md](docs/sram_feasibility.md).)
+- Multi-corner RC closure (`ss` setup `-8.934 ns`, `ss` hold `-0.371 ns`, `ff` hold `-0.153 ns` at nominal global-route RC), the remaining `1,041` Magic DRC entries (`1,040` `met3.6`, `1` `met2.1`), IR drop, and FPGA flow files remain open. (SRAM macro replacement for `ping_pong_buffer` was evaluated and **not** recommended at 8x8; see [docs/sram_feasibility.md](docs/sram_feasibility.md).)
 
 ## Repository structure
 
@@ -133,7 +134,8 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 │                                  # verification
 ├── openroad/.gitkeep
 ├── python/                        # compare_results.py, generate_vectors.py, golden_model.py
-├── reports/                       # openroad_{drc,hold,power,setup,whs,wns}.rpt,
+├── reports/                       # magic_drc_summary.txt, netgen_lvs_summary.txt,
+│                                  # openroad_{drc,hold,power,setup,whs,wns}.rpt,
 │                                  # openroad_utilization.txt, sta_setup.rpt, synth_stats.txt
 ├── rtl/
 │   ├── array/                     # systolic_array.sv, systolic_array_2x2.sv
@@ -143,7 +145,9 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 │   ├── pe/                        # systolic_pe.sv
 │   └── top/                       # systolic_accelerator_top.sv
 ├── scripts/regress.sh
-├── synth/                         # constraints.sdc, openroad_flow.tcl, sta.tcl, synth.tcl
+├── synth/                         # constraints.sdc, gds_lvs.sh, magic_gds_drc_ext.tcl,
+│                                  # netgen_lvs.tcl, openroad_flow.tcl, sta.tcl,
+│                                  # sta_corners.tcl, synth.tcl
 ├── tb/                            # accelerator_tb, array_feeder_tb, axi_stream_tb,
 │                                  # output_requant_tb, pe_tb, ping_pong_tb,
 │                                  # systolic_array_2x2_tb, systolic_array_tb
