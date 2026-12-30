@@ -10,6 +10,33 @@ The design is written in IEEE 1800-2012 SystemVerilog for synthesis and simulati
 - Flip-flops use synchronous active-high reset (`if (rst)` on `posedge clk`).
 - External AXI ports never feed combinational loops: `axi_stream_input` drives `s_axis_tready` from registered FSM states, and `axi_stream_output` registers outgoing beats through a 2-entry skid buffer.
 
+## Top-level interface reference (`systolic_accelerator_top`)
+
+| Parameter | Default | Description |
+|---|---:|---|
+| `ARRAY_ROWS` | `8` | Number of PE rows (must equal `ARRAY_COLS`) |
+| `ARRAY_COLS` | `8` | Number of PE columns (must equal `ARRAY_ROWS`) |
+| `DATA_WIDTH` | `8` | Signed input element width (INT8) |
+| `ACC_WIDTH` | `32` | Signed accumulator width (INT32) |
+| `REQUANT_EN` | `0` | `0` = raw INT32 bypass, `1` = enable `output_requant` |
+| `REQUANT_SHIFT` | `0` | Arithmetic right shift for round-half-up scaling |
+| `RELU_EN` | `0` | `1` = clamp negative outputs to `0` when `REQUANT_EN=1` |
+| `AXIS_DATA_WIDTH` | `ARRAY_ROWS * DATA_WIDTH` | Input stream width (`64` bits at 8x8) |
+| `M_AXIS_WIDTH` | `(REQUANT_EN != 0) ? ARRAY_COLS * DATA_WIDTH : ARRAY_COLS * ACC_WIDTH` | Output stream width (`256` default, `64` when enabled) |
+
+| Port | Dir | Width | Meaning |
+|---|---|---|---|
+| `clk` | `input` | `1` | Rising-edge clock |
+| `rst` | `input` | `1` | Synchronous active-high reset |
+| `s_axis_tdata` | `input` | `AXIS_DATA_WIDTH` | Packed tile beat (column of `A`, then row of `B`) |
+| `s_axis_tvalid` | `input` | `1` | Input beat valid |
+| `s_axis_tready` | `output` | `1` | Ready to accept input beat (no input skid buffer) |
+| `s_axis_tlast` | `input` | `1` | Asserted on final beat of `B` in the last K-tile |
+| `m_axis_tdata` | `output` | `M_AXIS_WIDTH` | Packed row of `C`, bottom-row first (`C[N-1]`..`C[0]`) |
+| `m_axis_tvalid` | `output` | `1` | Output beat valid |
+| `m_axis_tready` | `input` | `1` | Downstream ready (buffered by 2-entry skid buffer) |
+| `m_axis_tlast` | `output` | `1` | Asserted on final drained row (`C[0]`) |
+
 ## Module reference
 
 ### 1. `systolic_accelerator_top` (`rtl/top/systolic_accelerator_top.sv`)
@@ -51,6 +78,17 @@ Control FSM governing clear, memory read, compute flush, and drain cycles (`IDLE
 - `COMPUTE`: Reads memory (`rd_en`, `rd_phase`) for `ARRAY_DIM` cycles (`t_cnt < ARRAY_DIM`), raises `array_en` starting at `t_cnt > 0` to match the 1-cycle memory latency, and holds `array_en` until `t_cnt == COMPUTE_LAST`. Branches to `DRAIN` when `compute_is_last` is high, or returns `compute_done = 1` and `is_first_tile <= 0` for intermediate K-tiles.
 - `DRAIN`: Shifts rows out when `internal_ready` is high (`array_drain = 1`, `internal_valid = 1`), asserts `internal_last` and `compute_done` on `t_cnt == ARRAY_DIM - 1`, and resets `is_first_tile <= 1`. Contains assertion `p_array_clear`.
 
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> INIT : compute_ready && is_first_tile
+    IDLE --> COMPUTE : compute_ready && !is_first_tile
+    INIT --> COMPUTE : array_clear=1
+    COMPUTE --> DRAIN : t_cnt == COMPUTE_LAST && compute_is_last
+    COMPUTE --> IDLE : t_cnt == COMPUTE_LAST && !compute_is_last (compute_done=1, is_first_tile=0)
+    DRAIN --> IDLE : internal_ready && t_cnt == DIM_LAST (internal_last=1, compute_done=1, is_first_tile=1)
+```
+
 ### 6. `ping_pong_buffer` (`rtl/memory/ping_pong_buffer.sv`)
 
 Dual-bank synchronous storage (`bank0` and `bank1`).
@@ -65,6 +103,14 @@ Tracks `bank0_valid`, `bank1_valid`, `bank0_is_last`, `bank1_is_last`, `load_ptr
 ### 8. `axi_stream_input` (`rtl/axi/axi_stream_input.sv`)
 
 Slave AXI4-Stream receiver (`AXIS_DATA_WIDTH`, `ARRAY_ROWS`, `ARRAY_COLS`, `ADDR_WIDTH`) with `IDLE`, `LOAD_A`, and `LOAD_B` states and no input skid buffer. Drives `s_axis_tready = 1` in `LOAD_A` and `LOAD_B`, writes `A` then `B` tiles, asserts `load_done` and captures `s_axis_tlast` into `load_is_last` on the final beat of `B`. Contains assertions `p_tdata_stable` and `p_tlast_stable`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> LOAD_A : load_ready
+    LOAD_A --> LOAD_B : s_axis_tvalid && s_axis_tready && beat_cnt == LAST_A_BEAT
+    LOAD_B --> IDLE : s_axis_tvalid && s_axis_tready && beat_cnt == LAST_B_BEAT (load_done=1)
+```
 
 ### 9. `output_requant` (`rtl/axi/output_requant.sv`)
 

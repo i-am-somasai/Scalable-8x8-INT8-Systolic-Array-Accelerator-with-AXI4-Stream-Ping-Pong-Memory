@@ -1,5 +1,6 @@
 # Scalable INT8 systolic array accelerator
 
+[![SystemVerilog CI](https://github.com/i-am-somasai/Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/i-am-somasai/Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 An output-stationary INT8 matrix-multiplication accelerator in SystemVerilog with signed INT32 accumulation, multi-K tiling, ping-pong tile buffers, and AXI4-Stream interfaces, verified in simulation and routed on SKY130.
@@ -124,14 +125,16 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 .
 ├── .github/workflows/ci.yml
 ├── .gitignore
+├── CHANGELOG.md
 ├── LICENSE
 ├── Makefile
 ├── README.md
 ├── requirements.txt
 ├── docs/                          # README, architecture, asic_flow, axi4_stream, build_and_run,
-│                                  # limitations_and_future_work, module_documentation,
-│                                  # ping_pong_buffer, sram_feasibility, systolic_dataflow,
-│                                  # verification
+│                                  # known_issues_and_lessons, limitations_and_future_work,
+│                                  # module_documentation, overview, ping_pong_buffer,
+│                                  # replication_guide, sram_feasibility, systolic_dataflow,
+│                                  # troubleshooting, verification
 ├── openroad/.gitkeep
 ├── python/                        # compare_results.py, generate_vectors.py, golden_model.py
 ├── reports/                       # magic_drc_summary.txt, netgen_lvs_summary.txt,
@@ -157,16 +160,21 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 ## Documentation index
 
 - [docs/README.md](docs/README.md) - Documentation index
+- [docs/overview.md](docs/overview.md) - Project overview and end-to-end flow diagram
+- [docs/replication_guide.md](docs/replication_guide.md) - Fresh-machine step-by-step reproduction guide
 - [docs/architecture.md](docs/architecture.md) - Block diagram, hierarchy, and design choices
-- [docs/systolic_dataflow.md](docs/systolic_dataflow.md) - Output-stationary dataflow and multi-K tiling
+- [docs/systolic_dataflow.md](docs/systolic_dataflow.md) - Output-stationary dataflow, worked 2x2 example, and multi-K tiling
 - [docs/ping_pong_buffer.md](docs/ping_pong_buffer.md) - Dual-bank memory pointers and overlap
-- [docs/axi4_stream.md](docs/axi4_stream.md) - AXI4-Stream packing, `TLAST` framing, and skid buffer
-- [docs/module_documentation.md](docs/module_documentation.md) - Module interfaces and RTL conventions
+- [docs/axi4_stream.md](docs/axi4_stream.md) - AXI4-Stream packing, sequence diagram, `TLAST` framing, and skid buffer
+- [docs/module_documentation.md](docs/module_documentation.md) - Top-level port/parameter tables, FSM diagrams, and module reference
 - [docs/verification.md](docs/verification.md) - Golden model, unit/system testbenches, assertions, and cover properties
 - [docs/build_and_run.md](docs/build_and_run.md) - Toolchain, simulation targets, and ASIC scripts
-- [docs/asic_flow.md](docs/asic_flow.md) - SKY130 synthesis, pre-route diagnostic STA, and OpenROAD P&R results
+- [docs/asic_flow.md](docs/asic_flow.md) - SKY130 synthesis, OpenROAD P&R, multi-corner STA, Magic DRC, and Netgen LVS
 - [docs/sram_feasibility.md](docs/sram_feasibility.md) - SKY130 SRAM macro feasibility study for `ping_pong_buffer`
-- [docs/limitations_and_future_work.md](docs/limitations_and_future_work.md) - Hardware limits and missing checks
+- [docs/limitations_and_future_work.md](docs/limitations_and_future_work.md) - Hardware limits and open checks
+- [docs/known_issues_and_lessons.md](docs/known_issues_and_lessons.md) - Issue history, root causes, and lessons learned
+- [docs/troubleshooting.md](docs/troubleshooting.md) - Common tool, environment, and flow issues
+- [CHANGELOG.md](CHANGELOG.md) - Release history (`v1.0` through `Unreleased`)
 
 ## License
 

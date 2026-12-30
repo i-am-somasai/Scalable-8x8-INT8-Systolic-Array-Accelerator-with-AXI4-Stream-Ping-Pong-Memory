@@ -44,6 +44,19 @@ The accelerator splits bus interfacing, double-buffered tile storage, control, i
     External sink (AXI4-Stream, 256-bit at 8x8)
 ```
 
+### Datapath with optional `output_requant`
+
+```mermaid
+flowchart LR
+    IN["s_axis (64b INT8)"] --> AI["axi_stream_input"]
+    AI --> PP["ping_pong_buffer A/B"]
+    PP --> AF["array_feeder A/B (skew)"]
+    AF --> SA["systolic_array (8x8 INT8->INT32)"]
+    SA --> RQ["output_requant (REQUANT_EN=0 bypass / 1 shift+ReLU+sat)"]
+    RQ --> AO["axi_stream_output (2-entry skid buf)"]
+    AO --> OUT["m_axis (256b INT32 / 64b INT8)"]
+```
+
 ## Module hierarchy
 
 1. `systolic_accelerator_top.sv`: Structural top-level wrapper exposing only clock, reset, `s_axis_*`, and `m_axis_*` ports. It enforces `ARRAY_ROWS == ARRAY_COLS` at elaboration time and derives `AXIS_DATA_WIDTH` and `M_AXIS_WIDTH` from the array dimensions.

@@ -18,6 +18,22 @@ Transfer :                       ^ Yes
 
 Once `TVALID` goes high, `TDATA` and `TLAST` must remain stable until `TREADY` samples the beat. Concurrent SVA checks (`assert property`) in `axi_stream_input.sv`, `axi_stream_output.sv`, and `systolic_accelerator_top.sv` verify this rule under Verilator.
 
+```mermaid
+sequenceDiagram
+    participant Host as External Master/Sink
+    participant In as axi_stream_input
+    participant Core as Buffers + Array
+    participant Out as axi_stream_output
+    Host->>In: s_axis_tdata (A cols, 8 beats, tlast=0)
+    In-->>Host: s_axis_tready=1
+    Host->>In: s_axis_tdata (B rows, 8 beats, tlast=1 on last)
+    In->>Core: load_done=1, load_is_last=1
+    Core->>Core: INIT -> COMPUTE (26 cycles) -> DRAIN
+    Core->>Out: internal_valid=1 (row N-1 .. row 0)
+    Out->>Host: m_axis_tvalid=1, m_axis_tdata (tlast=1 on row 0)
+    Host-->>Out: m_axis_tready=1 (stalls buffered by skid regs)
+```
+
 ## Input interface (`axi_stream_input.sv`)
 
 `axi_stream_input` uses a three-state FSM (`IDLE`, `LOAD_A`, `LOAD_B`) with no input skid buffer:
