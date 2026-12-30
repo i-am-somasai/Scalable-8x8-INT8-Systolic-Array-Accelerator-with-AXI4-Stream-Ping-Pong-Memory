@@ -3,7 +3,7 @@
 External transfers use two AMBA AXI4-Stream ports on `systolic_accelerator_top`:
 
 - Slave input (`s_axis_*`): `AXIS_DATA_WIDTH` bits wide (`ARRAY_ROWS * DATA_WIDTH`, 64 bits at default 8x8), no skid buffer.
-- Master output (`m_axis_*`): `M_AXIS_WIDTH` bits wide (`ARRAY_COLS * ACC_WIDTH`, 256 bits at default 8x8), buffered by a 2-entry skid buffer.
+- Master output (`m_axis_*`): `M_AXIS_WIDTH` bits wide (`ARRAY_COLS * ACC_WIDTH` = `256` bits by default at 8x8, or `ARRAY_COLS * DATA_WIDTH` = `64` bits when `REQUANT_EN = 1`), buffered by a 2-entry skid buffer.
 
 ## Handshaking and protocol rules
 
@@ -17,6 +17,22 @@ Transfer :                       ^ Yes
 ```
 
 Once `TVALID` goes high, `TDATA` and `TLAST` must remain stable until `TREADY` samples the beat. Concurrent SVA checks (`assert property`) in `axi_stream_input.sv`, `axi_stream_output.sv`, and `systolic_accelerator_top.sv` verify this rule under Verilator.
+
+```mermaid
+sequenceDiagram
+    participant Host as External Master/Sink
+    participant In as axi_stream_input
+    participant Core as Buffers + Array
+    participant Out as axi_stream_output
+    Host->>In: s_axis_tdata (A cols, 8 beats, tlast=0)
+    In-->>Host: s_axis_tready=1
+    Host->>In: s_axis_tdata (B rows, 8 beats, tlast=1 on last)
+    In->>Core: load_done=1, load_is_last=1
+    Core->>Core: INIT -> COMPUTE (26 cycles) -> DRAIN
+    Core->>Out: internal_valid=1 (row N-1 .. row 0)
+    Out->>Host: m_axis_tvalid=1, m_axis_tdata (tlast=1 on row 0)
+    Host-->>Out: m_axis_tready=1 (stalls buffered by skid regs)
+```
 
 ## Input interface (`axi_stream_input.sv`)
 
@@ -46,4 +62,4 @@ When `DRAIN` runs, the systolic array shifts out one `M_AXIS_WIDTH`-bit row per 
 - `internal_ready` is `!skid_valid_reg`.
 - When `m_axis_tready` is low while `valid_reg` is high and `internal_valid && internal_ready` is asserted, the arriving row is captured into `skid_data_reg`, setting `skid_valid_reg <= 1` and dropping `internal_ready` on the next cycle so the drain FSM pauses cleanly.
 - Once `m_axis_tready` returns high, `skid_data_reg` drains into `data_reg` before `internal_ready` reasserts, losing no rows and breaking any combinational path between `m_axis_tready` and `m_axis_tvalid`.
-- Each 256-bit `m_axis_tdata` word holds 8 INT32 elements (`m_axis_tdata[32*c +: 32]`), emitted in bottom-row-first drain order (`C[N-1]` down to `C[0]`), with `m_axis_tlast` set on row `0`.
+- By default (`REQUANT_EN = 0`), each 256-bit `m_axis_tdata` word holds 8 INT32 elements (`m_axis_tdata[32*c +: 32]`), emitted in bottom-row-first drain order (`C[N-1]` down to `C[0]`), with `m_axis_tlast` set on row `0`. When `REQUANT_EN = 1`, each 64-bit word holds 8 signed INT8 elements (`m_axis_tdata[8*c +: 8]`).

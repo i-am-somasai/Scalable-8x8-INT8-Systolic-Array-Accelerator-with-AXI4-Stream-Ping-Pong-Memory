@@ -1,0 +1,30 @@
+Netgen LVS summary for systolic_accelerator_top (Cycle 2 final)
+Source report: reports/netgen_lvs.rpt (untracked, 247K)
+Tool: Netgen 1.5.337
+Setup: sky130A_setup.tcl (MAGIC_EXT_USE_GDS=1)
+Inputs:
+  Circuit 1 (layout):    openroad/route.spice (8.2M, Magic extracted from GDS)
+  Circuit 2 (schematic): sky130_fd_sc_hd.spice + openroad/route_pwr.v (27M, -include_pwr_gnd)
+Netgen elapsed: 17 s
+
+Verdict: Final result: Circuits match uniquely.
+Pin list verdict: Cell pin lists are equivalent.
+Device class verdict: Device classes systolic_accelerator_top and systolic_accelerator_top are equivalent.
+
+Device / net counts:
+  Circuit 1 (layout):    76167 devices, 76238 nets
+  Circuit 2 (schematic): 76167 devices, 76238 nets
+  Top-level disconnected nodes: 0
+  Mismatches / "not match" lines: 0
+
+Notes:
+- Flattening the Yosys netlist before write_verilog fixed the OpenROAD v2.0-17598
+  issue that previously severed s_axis_tdata[0..63] (64 disconnected top-level
+  pins in Cycle 1).
+- Under MAGIC_EXT_USE_GDS=1, sky130A_setup.tcl ignores sky130_fd_sc_hd__fill_*
+  and sky130_fd_sc_hd__tapvpwrvgnd_* classes consistently while checking decap
+  and functional cells with real VDD/VSS power connections.
+- sky130_fd_sc_hd__conb_1 shows unused VPB/VNB pins inside the tie cell itself,
+  matching identically on both sides.
+- sky130_fd_pr__* primitive subcircuits are matched as black-box placeholders
+  because transistor models were not loaded alongside sky130_fd_sc_hd.spice.

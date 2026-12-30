@@ -46,6 +46,22 @@ read_lef $cell_lef
 read_liberty $lib_file
 read_verilog synth_netlist.v
 link_design $DESIGN_NAME
+# Fail early if any top-level port was severed during netlist import.
+set _block [ord::get_db_block]
+set _disc 0
+set _ports 0
+foreach _bt [$_block getBTerms] {
+    incr _ports
+    set _net [$_bt getNet]
+    if {$_net eq "NULL" || [llength [$_net getITerms]] == 0} {
+        puts stderr "ERROR: Disconnected top-level port: [$_bt getName]"
+        incr _disc
+    }
+}
+puts "Top-level port check: $_ports ports, $_disc disconnected."
+if {$_disc > 0} {
+    exit 1
+}
 read_sdc synth/constraints.sdc
 
 set drc_excl_file "$pdk_dir/libs.tech/openlane/sky130_fd_sc_hd/drc_exclude.cells"
@@ -147,10 +163,12 @@ puts "Post-Global-Route Timing:"
 report_wns
 report_worst_slack -min
 
-detailed_route -bottom_routing_layer met1 -top_routing_layer met5 -droute_end_iter 15 -output_drc reports/openroad_drc.rpt -verbose 1
+detailed_route -bottom_routing_layer met1 -top_routing_layer met5 -droute_end_iter 15 -clean_patches -output_drc reports/openroad_drc.rpt -verbose 1
 puts "STAGE 7 PASS: Detailed routing complete."
 
 puts "=== STAGE 8: Parasitic Extraction & Final Post-Route STA ==="
+puts "--- Parasitic annotation BEFORE extract_parasitics ---"
+report_parasitic_annotation
 if {[file exists $rcx_rules]} {
     define_process_corner -ext_model_index 0 X
     extract_parasitics -ext_model_file $rcx_rules
@@ -158,6 +176,8 @@ if {[file exists $rcx_rules]} {
     extract_parasitics -lef_res
 }
 write_spef openroad/route.spef
+puts "--- Parasitic annotation AFTER extract_parasitics ---"
+report_parasitic_annotation
 
 report_design_area
 report_wns
@@ -169,9 +189,18 @@ report_checks -path_delay min -format full_clock_expanded -digits 3 > reports/op
 report_power > reports/openroad_power.rpt
 report_wns > reports/openroad_wns.rpt
 report_worst_slack -min > reports/openroad_whs.rpt
+write_db openroad/route_pre_fill.odb
+
+puts "=== STAGE 8b: Filler Placement & Final Exports ==="
+filler_placement {sky130_fd_sc_hd__fill_8 sky130_fd_sc_hd__fill_4 sky130_fd_sc_hd__fill_2 sky130_fd_sc_hd__fill_1} -prefix FILLER_
+global_connect
+puts "Post-Filler Area:"
+report_design_area
 
 write_def openroad/route.def
 write_verilog openroad/route.v
+write_verilog -include_pwr_gnd openroad/route_pwr.v
+write_db openroad/route.odb
 
-puts "STAGE 8 PASS: OpenROAD P&R and post-route extraction complete."
+puts "STAGE 8 PASS: OpenROAD P&R, filler placement, and exports complete."
 exit 0

@@ -44,6 +44,19 @@ The accelerator splits bus interfacing, double-buffered tile storage, control, i
     External sink (AXI4-Stream, 256-bit at 8x8)
 ```
 
+### Datapath with optional `output_requant`
+
+```mermaid
+flowchart LR
+    IN["s_axis (64b INT8)"] --> AI["axi_stream_input"]
+    AI --> PP["ping_pong_buffer A/B"]
+    PP --> AF["array_feeder A/B (skew)"]
+    AF --> SA["systolic_array (8x8 INT8->INT32)"]
+    SA --> RQ["output_requant (REQUANT_EN=0 bypass / 1 shift+ReLU+sat)"]
+    RQ --> AO["axi_stream_output (2-entry skid buf)"]
+    AO --> OUT["m_axis (256b INT32 / 64b INT8)"]
+```
+
 ## Module hierarchy
 
 1. `systolic_accelerator_top.sv`: Structural top-level wrapper exposing only clock, reset, `s_axis_*`, and `m_axis_*` ports. It enforces `ARRAY_ROWS == ARRAY_COLS` at elaboration time and derives `AXIS_DATA_WIDTH` and `M_AXIS_WIDTH` from the array dimensions.
@@ -54,17 +67,18 @@ The accelerator splits bus interfacing, double-buffered tile storage, control, i
 6. `array_feeder.sv`: Instantiated twice (`feeder_a` and `feeder_b`) to delay lane `i` by `i` cycles (`0..N-1`) under `array_en`.
 7. `systolic_array.sv`: Builds the parameterized `ARRAY_ROWS x ARRAY_COLS` PE grid (`4x4`, `8x8`, `16x16`, and `21x21` verified in simulation). There is no output de-skew stage because accumulators drain one full row per cycle.
 8. `systolic_pe.sv`: Leaf MAC cell holding an 8-bit signed multiplier feeding a 32-bit signed accumulator register (`acc_out`) with synchronous clear and vertical drain shifting.
-9. `axi_stream_output.sv`: Wraps the drain bus in a 2-entry skid buffer (`data_reg` and `skid_data_reg`) so downstream `m_axis_tready` stalls never drop a drained row.
+9. `output_requant.sv`: Optional combinational post-drain scaling stage (`REQUANT_EN = 0` by default for zero added logic). When enabled (`REQUANT_EN = 1`), it applies shift-only round-half-up scaling, optional ReLU (`RELU_EN`), and signed saturation to INT8, narrowing `M_AXIS_WIDTH` to `64` bits at 8x8.
+10. `axi_stream_output.sv`: Wraps the drain bus in a 2-entry skid buffer (`data_reg` and `skid_data_reg`) so downstream `m_axis_tready` stalls never drop a drained row.
 
 ## Design choices
 
 ### Array size (8x8 default)
 
-An 8x8 grid contains 64 PEs and gives 64 MACs/cycle peak compute density while keeping standard-cell area small enough to place and route on SKY130 at 100 MHz (`709,389 um^2` post-route standard-cell area at 54% utilization in a roughly `1.36 mm^2` die). Larger arrays increase peak throughput per tile boundary at the cost of routing area and lower utilization on matrices smaller than the array width; parameters allow scaling cleanly across verified square sizes (`4x4`, `8x8`, `16x16`, `21x21`).
+An 8x8 grid contains 64 PEs and gives 64 MACs/cycle peak compute density while keeping standard-cell area small enough to place and route on SKY130 at 100 MHz (`708,856 um^2` post-route pre-filler standard-cell area at 54% utilization in a roughly `1.36 mm^2` die). Larger arrays increase peak throughput per tile boundary at the cost of routing area and lower utilization on matrices smaller than the array width; parameters allow scaling cleanly across verified square sizes (`4x4`, `8x8`, `16x16`, `21x21`).
 
 ### Arithmetic format (signed INT8 to INT32)
 
-Signed 8-bit operands cut multiplier hardware cost compared with 16-bit integer or floating-point units. Each `INT8 x INT8` product fits in 16 signed bits and accumulates into a 32-bit signed register, avoiding intermediate overflow across multi-K tiles up to 131,071 consecutive worst-case `(-128)*(-128)` products. Outputs leave the array as raw 32-bit signed integers with no quantization, saturation, or ReLU logic in hardware.
+Signed 8-bit operands cut multiplier hardware cost compared with 16-bit integer or floating-point units. Each `INT8 x INT8` product fits in 16 signed bits and accumulates into a 32-bit signed register, avoiding intermediate overflow across multi-K tiles up to 131,071 consecutive worst-case `(-128)*(-128)` products. Outputs leave the array as raw 32-bit signed integers by default (`REQUANT_EN = 0`); enabling `output_requant` (`REQUANT_EN = 1`) scales, optionally applies ReLU, and saturates outputs to signed INT8 (`64` bits wide at 8x8).
 
 ### Output-stationary dataflow
 

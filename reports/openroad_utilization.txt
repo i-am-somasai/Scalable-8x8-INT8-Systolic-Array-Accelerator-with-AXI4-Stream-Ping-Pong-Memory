@@ -1,9 +1,11 @@
 === STAGE 0: Read PDK, Netlist & SDC ===
+Top-level port check: 328 ports, 0 disconnected.
 STAGE 0 PASS: Design linked and constrained.
 === STAGE 1: Floorplan & Tracks ===
 Design area 592695 u^2 45% utilization.
 STAGE 1 PASS: Floorplan initialized.
 === STAGE 2: Pin Placement ===
+Found 0 macro blocks.
 STAGE 2 PASS: Pins placed.
 === STAGE 3: Tap Cells & Endcaps ===
 STAGE 3 PASS: Tap cells inserted.
@@ -11,100 +13,111 @@ STAGE 3 PASS: Tap cells inserted.
 STAGE 4 PASS: PDN generated.
 === STAGE 5: Tie Cells, Design Repair & Global/Detailed Placement ===
 [INFO GPL-0106] Timing-driven: worst slack 1.13e-09
-[INFO GPL-0106] Timing-driven: worst slack -5.9e-10
-[INFO GPL-0106] Timing-driven: worst slack -4.4e-11
-[INFO GPL-0106] Timing-driven: worst slack 4.02e-10
+[INFO GPL-0106] Timing-driven: worst slack -5.57e-11
+[INFO GPL-0106] Timing-driven: worst slack 1.01e-10
+[INFO GPL-0106] Timing-driven: worst slack 4.65e-10
 [INFO GPL-0106] Timing-driven: worst slack 5.7e-10
-[INFO GPL-0106] Timing-driven: worst slack 6.73e-10
-Design area 646573 u^2 49% utilization.
+[INFO GPL-0106] Timing-driven: worst slack 6.21e-10
+Design area 646878 u^2 49% utilization.
 wns 0.00
 worst slack -0.08
 STAGE 5 PASS: Placement complete.
 === STAGE 6: Clock Tree Synthesis (CTS) & Post-CTS Repair ===
-Design area 709389 u^2 54% utilization.
+[INFO RSZ-0046] Found 3875 endpoints with hold violations.
+[INFO RSZ-0032] Inserted 4578 hold buffers.
+Design area 708856 u^2 54% utilization.
 wns 0.00
 worst slack 0.10
 STAGE 6 PASS: CTS and timing repair complete.
 === STAGE 7: Global & Detailed Routing ===
-[INFO GRT-0197] Via related to pin nodes: 378959
+[INFO GRT-0197] Via related to pin nodes: 375661
 [INFO GRT-0096] Final congestion report:
 wns 0.00
 worst slack 0.10
 Die area:                 ( 0 0 ) ( 1167650 1167650 )
-Total wire length = 1829912 um.
+Total wire length = 1814106 um.
 Total wire length on LAYER li1 = 0 um.
-Total wire length on LAYER met1 = 932534 um.
-Total wire length on LAYER met2 = 835200 um.
-Total wire length on LAYER met3 = 46356 um.
-Total wire length on LAYER met4 = 15821 um.
+Total wire length on LAYER met1 = 914866 um.
+Total wire length on LAYER met2 = 838616 um.
+Total wire length on LAYER met3 = 45138 um.
+Total wire length on LAYER met4 = 15484 um.
 Total wire length on LAYER met5 = 0 um.
-Total number of vias = 512817.
-Total wire length = 1806127 um.
+Total number of vias = 509162.
+Total wire length = 1790132 um.
 Total wire length on LAYER li1 = 0 um.
-Total wire length on LAYER met1 = 918363 um.
-Total wire length on LAYER met2 = 823661 um.
-Total wire length on LAYER met3 = 48772 um.
-Total wire length on LAYER met4 = 15329 um.
+Total wire length on LAYER met1 = 901104 um.
+Total wire length on LAYER met2 = 826994 um.
+Total wire length on LAYER met3 = 46690 um.
+Total wire length on LAYER met4 = 15343 um.
 Total wire length on LAYER met5 = 0 um.
-Total number of vias = 507633.
-Total wire length = 1801206 um.
+Total number of vias = 505048.
+Total wire length = 1785982 um.
 Total wire length on LAYER li1 = 0 um.
-Total wire length on LAYER met1 = 915889 um.
-Total wire length on LAYER met2 = 821801 um.
-Total wire length on LAYER met3 = 48338 um.
-Total wire length on LAYER met4 = 15175 um.
+Total wire length on LAYER met1 = 898156 um.
+Total wire length on LAYER met2 = 825594 um.
+Total wire length on LAYER met3 = 47356 um.
+Total wire length on LAYER met4 = 14874 um.
 Total wire length on LAYER met5 = 0 um.
-Total number of vias = 506601.
-Total wire length = 1795289 um.
+Total number of vias = 503778.
+Total wire length = 1780858 um.
 Total wire length on LAYER li1 = 0 um.
-Total wire length on LAYER met1 = 856686 um.
-Total wire length on LAYER met2 = 819114 um.
-Total wire length on LAYER met3 = 101909 um.
-Total wire length on LAYER met4 = 17579 um.
+Total wire length on LAYER met1 = 845553 um.
+Total wire length on LAYER met2 = 823183 um.
+Total wire length on LAYER met3 = 94844 um.
+Total wire length on LAYER met4 = 17276 um.
 Total wire length on LAYER met5 = 0 um.
-Total number of vias = 515137.
-Total wire length = 1794709 um.
+Total number of vias = 511951.
+Total wire length = 1780612 um.
 Total wire length on LAYER li1 = 0 um.
-Total wire length on LAYER met1 = 853594 um.
-Total wire length on LAYER met2 = 818797 um.
-Total wire length on LAYER met3 = 104588 um.
-Total wire length on LAYER met4 = 17728 um.
+Total wire length on LAYER met1 = 843728 um.
+Total wire length on LAYER met2 = 823071 um.
+Total wire length on LAYER met3 = 96441 um.
+Total wire length on LAYER met4 = 17372 um.
 Total wire length on LAYER met5 = 0 um.
-Total number of vias = 515361.
-Total wire length = 1794734 um.
+Total number of vias = 512059.
+Total wire length = 1780601 um.
 Total wire length on LAYER li1 = 0 um.
-Total wire length on LAYER met1 = 853502 um.
-Total wire length on LAYER met2 = 818799 um.
-Total wire length on LAYER met3 = 104688 um.
-Total wire length on LAYER met4 = 17743 um.
+Total wire length on LAYER met1 = 843667 um.
+Total wire length on LAYER met2 = 823025 um.
+Total wire length on LAYER met3 = 96490 um.
+Total wire length on LAYER met4 = 17417 um.
 Total wire length on LAYER met5 = 0 um.
-Total number of vias = 515357.
+Total number of vias = 512060.
 [INFO DRT-0199]   Number of violations = 0.
-Total wire length = 1794736 um.
+Total wire length = 1780601 um.
 Total wire length on LAYER li1 = 0 um.
-Total wire length on LAYER met1 = 853505 um.
-Total wire length on LAYER met2 = 818798 um.
-Total wire length on LAYER met3 = 104688 um.
-Total wire length on LAYER met4 = 17743 um.
+Total wire length on LAYER met1 = 843667 um.
+Total wire length on LAYER met2 = 823025 um.
+Total wire length on LAYER met3 = 96490 um.
+Total wire length on LAYER met4 = 17417 um.
 Total wire length on LAYER met5 = 0 um.
-Total number of vias = 515355.
-Total wire length = 1794736 um.
+Total number of vias = 512060.
+Total wire length = 1780601 um.
 Total wire length on LAYER li1 = 0 um.
-Total wire length on LAYER met1 = 853505 um.
-Total wire length on LAYER met2 = 818798 um.
-Total wire length on LAYER met3 = 104688 um.
-Total wire length on LAYER met4 = 17743 um.
+Total wire length on LAYER met1 = 843667 um.
+Total wire length on LAYER met2 = 823025 um.
+Total wire length on LAYER met3 = 96490 um.
+Total wire length on LAYER met4 = 17417 um.
 Total wire length on LAYER met5 = 0 um.
-Total number of vias = 515355.
+Total number of vias = 512060.
 STAGE 7 PASS: Detailed routing complete.
 === STAGE 8: Parasitic Extraction & Final Post-Route STA ===
-[INFO RCX-0045] Extract 75792 nets, 360712 rsegs, 360712 caps, 607006 ccs
-Design area 709389 u^2 54% utilization.
+--- Parasitic annotation BEFORE extract_parasitics ---
+Found 653 unannotated drivers.
+Found 0 partially unannotated drivers.
+[INFO RCX-0045] Extract 75583 nets, 360997 rsegs, 360997 caps, 595047 ccs
+--- Parasitic annotation AFTER extract_parasitics ---
+Found 653 unannotated drivers.
+Found 0 partially unannotated drivers.
+Design area 708856 u^2 54% utilization.
 wns 0.00
 tns 0.00
-worst slack 0.28
+worst slack 0.04
 worst slack 0.10
-STAGE 8 PASS: OpenROAD P&R and post-route extraction complete.
-real	46m52.579s
-user	174m25.814s
-sys	2m24.127s
+=== STAGE 8b: Filler Placement & Final Exports ===
+[INFO DPL-0001] Placed 114886 filler instances.
+Design area 708856 u^2 54% utilization.
+STAGE 8 PASS: OpenROAD P&R, filler placement, and exports complete.
+real	44m56.005s
+user	166m52.442s
+sys	2m5.712s

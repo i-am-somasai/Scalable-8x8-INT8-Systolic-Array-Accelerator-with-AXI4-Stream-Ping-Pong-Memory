@@ -59,6 +59,16 @@ if {$has_sky130} {
 # Clean up
 opt_clean -purge
 
+if {$has_sky130} {
+    stat -liberty $lib_file
+} else {
+    stat
+}
+
+# Flatten before writing the structural netlist so OpenROAD does not sever
+# submodule feedthrough assigns (e.g. axi_stream_input wr_data_a/b = s_axis_tdata).
+flatten
+
 # Write output netlist and strip structural 'signed' keywords for OpenSTA/OpenROAD compatibility
 write_verilog -noattr synth_netlist.v
 set fh [open "synth_netlist.v" r]
@@ -68,11 +78,5 @@ regsub -all {\m(wire|input|output) signed } $net_txt {\1 } net_txt
 set fh [open "synth_netlist.v" w]
 puts -nonewline $fh $net_txt
 close $fh
-
-if {$has_sky130} {
-    stat -liberty $lib_file
-} else {
-    stat
-}
 
 puts "Synthesis completed."

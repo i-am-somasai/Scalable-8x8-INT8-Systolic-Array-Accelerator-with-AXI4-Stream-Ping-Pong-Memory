@@ -18,6 +18,9 @@ openroad/*.def
 openroad/*.v
 openroad/*.odb
 openroad/*.spef
+openroad/*.gds
+openroad/*.spice
+openroad/magic_ext/
 
 # Generated test vectors
 verification/test_vectors/

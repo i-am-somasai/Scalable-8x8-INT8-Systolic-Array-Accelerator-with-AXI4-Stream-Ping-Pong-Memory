@@ -50,6 +50,23 @@ To align dot-product terms at every PE without an output de-skew network:
 2. Compute window (`accelerator_controller.sv`): `rd_en` and `rd_phase` stay high for `ARRAY_DIM` cycles (`8` at 8x8) to read one tile from memory. After that, `top` masks `flat_a_in` and `flat_b_in` to zero while `array_en` stays high until `t_cnt == 3*ARRAY_DIM + 1` (`25` at 8x8) so trailing lanes finish shifting through the skew buffers and PE array.
 3. Drain (`DRAIN` state): `array_drain` configures each PE column as a vertical shift register (`acc_out <= acc_in` with top row receiving `0`). Row `N-1` exits first on `flat_acc_out`, followed upward to row `0`, taking `ARRAY_DIM` cycles (`8` at 8x8) with no de-skew registers required. Downstream stalls deassert `internal_ready` and freeze both `array_drain` and the controller counter.
 
+## Worked 2x2 example
+
+`tb/systolic_array_2x2_tb.sv` multiplies `A = [[1, 2], [3, 4]]` by `B = [[5, 6], [7, 8]]` (expected `C = [[19, 22], [43, 50]]`):
+
+| Cycle | Inputs (`a_in[0], a_in[1]`; `b_in[0], b_in[1]`) | `PE(0,0)` | `PE(0,1)` | `PE(1,0)` | `PE(1,1)` |
+|---:|---|---|---|---|---|
+| 0 | `1, 0`; `5, 0` | `0 + 1*5 = 5` | `0` | `0` | `0` |
+| 1 | `2, 3`; `7, 6` | `5 + 2*7 = 19` | `0 + 1*6 = 6` | `0 + 3*5 = 15` | `0` |
+| 2 | `0, 4`; `0, 8` | `19` | `6 + 2*8 = 22` | `15 + 4*7 = 43` | `0 + 3*6 = 18` |
+| 3 | `0, 0`; `0, 0` (flush) | `19` | `22` | `43` | `18 + 4*8 = 50` |
+
+Drain outputs bottom-row first:
+- **Drain 1 (before first drain clock):** `acc_out[0] = 43`, `acc_out[1] = 50` (Row 1 of `C`).
+- **Drain 2 (after first drain clock):** `acc_out[0] = 19`, `acc_out[1] = 22` (Row 0 of `C`).
+
+At 8x8 the same wavefront spans `ARRAY_DIM = 8`: lane `i` is skewed by `i` cycles in `array_feeder`, memory reads run for `8` cycles, `array_en` holds through `t_cnt == 25` (`3*8 + 1`) to flush `PE(7,7)`, and `DRAIN` shifts rows `7` down to `0` across `8` active output cycles.
+
 ## Multi-K tiling
 
 Matrices larger in `K` than `ARRAY_DIM` (such as `8x32` times `32x8`) are split into `K` sequential tiles of `ARRAY_DIM x ARRAY_DIM` elements:

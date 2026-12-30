@@ -23,8 +23,10 @@ cd Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memor
 source ~/oss-cad-suite/environment
 
 make lint   # Verilator --lint-only -Wall across all RTL (0 -Wno-* overrides)
-make test   # Compile and run all 6 unit testbenches with Icarus Verilog
+make test   # Compile and run all 7 unit testbenches with Icarus Verilog
 make sim    # Generate 1,008 multi-K vectors, simulate top RTL, compare INT32 outputs
+make sim-requant REQUANT_SHIFT=8 RELU_EN=0  # Same run with output_requant enabled (INT8 output)
+make sim-requant REQUANT_SHIFT=8 RELU_EN=1  # Same run with output_requant + ReLU enabled
 ```
 
 To run both Icarus Verilog and Verilator (`--assert --coverage`) end to end:

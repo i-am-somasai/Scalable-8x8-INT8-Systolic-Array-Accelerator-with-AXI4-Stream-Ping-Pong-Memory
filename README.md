@@ -1,5 +1,6 @@
 # Scalable INT8 systolic array accelerator
 
+[![SystemVerilog CI](https://github.com/i-am-somasai/Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/i-am-somasai/Scalable-8x8-INT8-Systolic-Array-Accelerator-with-AXI4-Stream-Ping-Pong-Memory/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 An output-stationary INT8 matrix-multiplication accelerator in SystemVerilog with signed INT32 accumulation, multi-K tiling, ping-pong tile buffers, and AXI4-Stream interfaces, verified in simulation and routed on SKY130.
@@ -8,13 +9,13 @@ An output-stationary INT8 matrix-multiplication accelerator in SystemVerilog wit
 
 | Check | Outcome |
 |---|---|
-| RTL tests (`Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, `numpy 2.5.5`) | 6/6 unit testbenches and 1,008 transactions (2,552 K-tiles) passed with 0 mismatches |
+| RTL tests (`Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, `numpy 2.5.5`) | 7/7 unit testbenches and 1,008 transactions (2,552 K-tiles) passed with 0 mismatches |
 | Assertions and coverage (`Verilator --assert --coverage`) | 7 `assert property` checks active (0 failures), 5/5 `cover property` points hit |
 | SKY130 synthesis (`Yosys 0.71+77`, `sky130_fd_sc_hd__tt_025C_1v80`) | 69,793 cells, 592,694.69 um^2 standard-cell area, 0 latches (memories as flip-flops) |
-| Post-route timing at 100 MHz (typical corner only, `tt_025C_1v80`) | Worst setup slack +0.284 ns, worst hold slack +0.102 ns (`-hold_margin 0.10`; typical corner only, not signed off), 709,389 um^2 at 54% utilization, ~46.0 mW power estimate |
-| Detailed route DRC (`OpenROAD v2.0-17598` + OpenRCX) | 0 DRC violations in a 1,167.65 x 1,167.65 um die |
+| Post-route timing at 100 MHz (`tt_025C_1v80`, global-route RC) | Setup +0.037 ns, hold +0.103 ns (`-hold_margin 0.10`), 708,856 um^2 (54% util), ~45.6 mW; fails `ss` setup (-8.934 ns) & `ff` hold (-0.153 ns) — see [docs/asic_flow.md](docs/asic_flow.md) |
+| DRC and LVS (`OpenROAD v2.0-17598`, `Magic 8.3.722`, `Netgen 1.5.337`) | OpenROAD DRC: 0; Magic DRC: 1,041 (`0` N-well/HVI/tap, `1,040` `met3.6`, `1` `met2.1`); Netgen LVS: **Circuits match uniquely** (`0` top-level disconnected pins) |
 
-Results above were measured locally with the tool versions listed. CI runs `make lint`, `make test`, `make sim`, and `make synth` using Ubuntu's apt-packaged tool versions. Slow/fast (`ss`/`ff`) corner STA, LVS, and GDS were not run.
+Results above were measured locally with the tool versions listed. CI runs `make lint`, `make test`, `make sim`, `make sim-requant` (`RELU_EN=0` and `1`), and `make synth` using Ubuntu's apt-packaged tool versions. See [docs/asic_flow.md](docs/asic_flow.md) for the three-corner table and signoff summaries.
 
 ## Architecture
 
@@ -106,8 +107,9 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 | Parameter scaling sweep | PASS | Verified at 4x4, 8x8, 16x16, and 21x21; 4x8 fails elaboration as intended |
 | `make synth` (Yosys + SKY130) | PASS | Standard-cell netlist in `reports/synth_stats.txt` (both PDK and generic paths work) |
 | `sta synth/sta.tcl` | DIAGNOSTIC ONLY | Pre-route unbuffered check: `-321.16 ns` WNS from `acc_ctrl_inst/_092_/Y` (`array_drain`) and `axi_out_inst/_2324_/Y` (`_0518_`) in [reports/sta_setup.rpt](reports/sta_setup.rpt) |
-| `openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl` | PASS | Full placement, CTS, routing, and OpenRCX at `tt_025C_1v80` typical corner only |
-| LVS, Magic DRC/GDS, `ss`/`ff` corners | NOT RUN | Nominal typical-corner flow only; DEF/Verilog/SPEF under `openroad/` stay untracked |
+| `openroad -threads 4 -no_splash -exit synth/openroad_flow.tcl` | PASS | Placement, CTS, routing (`-clean_patches`), fillers (`114,886`), powered netlist, and OpenRCX SPEF export (`tt_025C_1v80` timing uses global-route RC estimates; see [docs/asic_flow.md](docs/asic_flow.md)) |
+| `openroad -no_splash -exit synth/sta_corners.tcl` | FAILS `ss`/`ff` | Reproduces `tt` exactly (`+0.037` / `+0.103 ns`); `ss` setup `-8.934 ns` (`Fmax ≈ 52.82 MHz`), `ss` hold `-0.371 ns`, `ff` hold `-0.153 ns` (nominal global-route RC) |
+| `bash synth/gds_lvs.sh` (Magic `8.3.722`, Netgen `1.5.337`) | LVS PASS / DRC FINDINGS | `146 MB` GDS (untracked); Netgen LVS **`Circuits match uniquely.`** (`0` top-level disconnected pins); Magic DRC `COUNT=1,041` (`1,040` `met3.6`, `1` `met2.1`, `0` N-well/HVI/tap) |
 | FPGA synthesis and board bring-up | NOT PRESENT | No `.xdc` file or Vivado flow in this repository |
 
 ## Limitations and future work
@@ -115,7 +117,7 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 - `axi_stream_input` has no input skid buffer, unlike `axi_stream_output`.
 - Output words leave as raw INT32 sums by default; optional hardware shift/round/saturation/ReLU (`output_requant`, `REQUANT_EN=1`) is available at elaboration time (shift-only, no runtime control registers).
 - Only square arrays are supported (`ARRAY_ROWS == ARRAY_COLS`).
-- Multi-corner STA (`ss`/`ff`), GDS/LVS, compiled SRAM macros for `ping_pong_buffer`, and FPGA flow files remain future work.
+- Multi-corner RC closure (`ss` setup `-8.934 ns`, `ss` hold `-0.371 ns`, `ff` hold `-0.153 ns` at nominal global-route RC), the remaining `1,041` Magic DRC entries (`1,040` `met3.6`, `1` `met2.1`), IR drop, and FPGA flow files remain open. (SRAM macro replacement for `ping_pong_buffer` was evaluated and **not** recommended at 8x8; see [docs/sram_feasibility.md](docs/sram_feasibility.md).)
 
 ## Repository structure
 
@@ -123,16 +125,20 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 .
 ├── .github/workflows/ci.yml
 ├── .gitignore
+├── CHANGELOG.md
 ├── LICENSE
 ├── Makefile
 ├── README.md
 ├── requirements.txt
 ├── docs/                          # README, architecture, asic_flow, axi4_stream, build_and_run,
-│                                  # limitations_and_future_work, module_documentation,
-│                                  # ping_pong_buffer, systolic_dataflow, verification
+│                                  # known_issues_and_lessons, limitations_and_future_work,
+│                                  # module_documentation, overview, ping_pong_buffer,
+│                                  # replication_guide, sram_feasibility, systolic_dataflow,
+│                                  # troubleshooting, verification
 ├── openroad/.gitkeep
 ├── python/                        # compare_results.py, generate_vectors.py, golden_model.py
-├── reports/                       # openroad_{drc,hold,power,setup,whs,wns}.rpt,
+├── reports/                       # magic_drc_summary.txt, netgen_lvs_summary.txt,
+│                                  # openroad_{drc,hold,power,setup,whs,wns}.rpt,
 │                                  # openroad_utilization.txt, sta_setup.rpt, synth_stats.txt
 ├── rtl/
 │   ├── array/                     # systolic_array.sv, systolic_array_2x2.sv
@@ -142,24 +148,33 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 │   ├── pe/                        # systolic_pe.sv
 │   └── top/                       # systolic_accelerator_top.sv
 ├── scripts/regress.sh
-├── synth/                         # constraints.sdc, openroad_flow.tcl, sta.tcl, synth.tcl
-├── tb/                            # accelerator_tb, array_feeder_tb, axi_stream_tb, pe_tb,
-│                                  # ping_pong_tb, systolic_array_2x2_tb, systolic_array_tb
+├── synth/                         # constraints.sdc, gds_lvs.sh, magic_gds_drc_ext.tcl,
+│                                  # netgen_lvs.tcl, openroad_flow.tcl, sta.tcl,
+│                                  # sta_corners.tcl, synth.tcl
+├── tb/                            # accelerator_tb, array_feeder_tb, axi_stream_tb,
+│                                  # output_requant_tb, pe_tb, ping_pong_tb,
+│                                  # systolic_array_2x2_tb, systolic_array_tb
 └── verification/golden_vectors/   # A.hex, B.hex, C_exp.hex, K_tiles.hex
 ```
 
 ## Documentation index
 
 - [docs/README.md](docs/README.md) - Documentation index
+- [docs/overview.md](docs/overview.md) - Project overview and end-to-end flow diagram
+- [docs/replication_guide.md](docs/replication_guide.md) - Fresh-machine step-by-step reproduction guide
 - [docs/architecture.md](docs/architecture.md) - Block diagram, hierarchy, and design choices
-- [docs/systolic_dataflow.md](docs/systolic_dataflow.md) - Output-stationary dataflow and multi-K tiling
+- [docs/systolic_dataflow.md](docs/systolic_dataflow.md) - Output-stationary dataflow, worked 2x2 example, and multi-K tiling
 - [docs/ping_pong_buffer.md](docs/ping_pong_buffer.md) - Dual-bank memory pointers and overlap
-- [docs/axi4_stream.md](docs/axi4_stream.md) - AXI4-Stream packing, `TLAST` framing, and skid buffer
-- [docs/module_documentation.md](docs/module_documentation.md) - Module interfaces and RTL conventions
+- [docs/axi4_stream.md](docs/axi4_stream.md) - AXI4-Stream packing, sequence diagram, `TLAST` framing, and skid buffer
+- [docs/module_documentation.md](docs/module_documentation.md) - Top-level port/parameter tables, FSM diagrams, and module reference
 - [docs/verification.md](docs/verification.md) - Golden model, unit/system testbenches, assertions, and cover properties
 - [docs/build_and_run.md](docs/build_and_run.md) - Toolchain, simulation targets, and ASIC scripts
-- [docs/asic_flow.md](docs/asic_flow.md) - SKY130 synthesis, pre-route diagnostic STA, and OpenROAD P&R results
-- [docs/limitations_and_future_work.md](docs/limitations_and_future_work.md) - Hardware limits and missing checks
+- [docs/asic_flow.md](docs/asic_flow.md) - SKY130 synthesis, OpenROAD P&R, multi-corner STA, Magic DRC, and Netgen LVS
+- [docs/sram_feasibility.md](docs/sram_feasibility.md) - SKY130 SRAM macro feasibility study for `ping_pong_buffer`
+- [docs/limitations_and_future_work.md](docs/limitations_and_future_work.md) - Hardware limits and open checks
+- [docs/known_issues_and_lessons.md](docs/known_issues_and_lessons.md) - Issue history, root causes, and lessons learned
+- [docs/troubleshooting.md](docs/troubleshooting.md) - Common tool, environment, and flow issues
+- [CHANGELOG.md](CHANGELOG.md) - Release history (`v1.0` through `Unreleased`)
 
 ## License
 
