@@ -48,17 +48,10 @@ module output_requant #(
                 assign rounded = {lane_in[ACC_WIDTH-1], lane_in} + ROUND_BIAS;
                 assign shifted = rounded >>> REQUANT_SHIFT;
 
-                always_comb begin
-                    if (RELU_EN != 0 && shifted < 0) begin
-                        lane_out = '0;
-                    end else if (shifted > SAT_MAX) begin
-                        lane_out = SAT_MAX[OUT_WIDTH-1:0];
-                    end else if (shifted < SAT_MIN) begin
-                        lane_out = SAT_MIN[OUT_WIDTH-1:0];
-                    end else begin
-                        lane_out = shifted[OUT_WIDTH-1:0];
-                    end
-                end
+                assign lane_out = (RELU_EN != 0 && shifted < 0) ? '0 :
+                                  (shifted > SAT_MAX)           ? SAT_MAX[OUT_WIDTH-1:0] :
+                                  (shifted < SAT_MIN)           ? SAT_MIN[OUT_WIDTH-1:0] :
+                                                                  shifted[OUT_WIDTH-1:0];
 
                 assign data_out[c*OUT_WIDTH +: OUT_WIDTH] = lane_out;
             end
