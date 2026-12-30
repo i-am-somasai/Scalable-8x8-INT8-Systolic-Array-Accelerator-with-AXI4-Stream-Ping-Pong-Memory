@@ -2,7 +2,7 @@ import argparse
 import os
 import random
 
-from golden_model import HAS_NUMPY, compute_systolic_matmul, np
+from golden_model import HAS_NUMPY, compute_systolic_matmul, np, requantize_matrix
 
 
 def _rand_matrix(rows, cols, rng):
@@ -57,7 +57,15 @@ def write_hex(filename, matrices, pack_width):
                 f.write(f"{row_hex}\n")
 
 
-def generate_vectors(num_random=1000, array_dim=8, seed=42, out_dir="verification/test_vectors"):
+def generate_vectors(
+    num_random=1000,
+    array_dim=8,
+    seed=42,
+    out_dir="verification/test_vectors",
+    requant_en=False,
+    requant_shift=0,
+    relu_en=False,
+):
     os.makedirs(out_dir, exist_ok=True)
     if HAS_NUMPY:
         rng = np.random.default_rng(seed)
@@ -107,7 +115,11 @@ def generate_vectors(num_random=1000, array_dim=8, seed=42, out_dir="verificatio
 
     write_hex(os.path.join(out_dir, "A.hex"), A_tiles_flat, pack_width=8)
     write_hex(os.path.join(out_dir, "B.hex"), B_tiles_flat, pack_width=8)
-    write_hex(os.path.join(out_dir, "C_exp.hex"), [_flip_rows(C) for C in C_list], pack_width=32)
+    if requant_en:
+        C_out = [requantize_matrix(C, shift=requant_shift, relu=relu_en, out_width=8) for C in C_list]
+        write_hex(os.path.join(out_dir, "C_exp.hex"), [_flip_rows(C) for C in C_out], pack_width=8)
+    else:
+        write_hex(os.path.join(out_dir, "C_exp.hex"), [_flip_rows(C) for C in C_list], pack_width=32)
 
     with open(os.path.join(out_dir, "K_tiles.hex"), "w") as f:
         for k in K_tiles_list:
@@ -123,5 +135,16 @@ if __name__ == "__main__":
     parser.add_argument("--array-dim", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out-dir", default="verification/test_vectors")
+    parser.add_argument("--requant-en", action="store_true")
+    parser.add_argument("--requant-shift", type=int, default=0)
+    parser.add_argument("--relu-en", action="store_true")
     args = parser.parse_args()
-    generate_vectors(args.num_random, args.array_dim, args.seed, args.out_dir)
+    generate_vectors(
+        args.num_random,
+        args.array_dim,
+        args.seed,
+        args.out_dir,
+        requant_en=args.requant_en,
+        requant_shift=args.requant_shift,
+        relu_en=args.relu_en,
+    )

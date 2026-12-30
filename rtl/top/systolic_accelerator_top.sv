@@ -11,8 +11,11 @@ module systolic_accelerator_top #(
     parameter int ARRAY_COLS      = 8,
     parameter int DATA_WIDTH      = 8,
     parameter int ACC_WIDTH       = 32,
+    parameter int REQUANT_EN      = 0,
+    parameter int REQUANT_SHIFT   = 0,
+    parameter int RELU_EN         = 0,
     parameter int AXIS_DATA_WIDTH = ARRAY_ROWS * DATA_WIDTH,
-    parameter int M_AXIS_WIDTH    = ARRAY_COLS * ACC_WIDTH
+    parameter int M_AXIS_WIDTH    = (REQUANT_EN != 0) ? (ARRAY_COLS * DATA_WIDTH) : (ARRAY_COLS * ACC_WIDTH)
 )(
     input  logic clk,
     input  logic rst,
@@ -60,6 +63,7 @@ module systolic_accelerator_top #(
     logic [ARRAY_ROWS*DATA_WIDTH-1:0] flat_a_in;
     logic [ARRAY_COLS*DATA_WIDTH-1:0] flat_b_in;
     logic [ARRAY_COLS*ACC_WIDTH-1:0]  flat_acc_out;
+    logic [M_AXIS_WIDTH-1:0]          requant_data_out;
     
     logic internal_valid, internal_ready, internal_last;
 
@@ -175,13 +179,29 @@ module systolic_accelerator_top #(
 
 
     // ----------------------------------------------------
+    // 6b. Optional Output Requantization Stage
+    // ----------------------------------------------------
+    output_requant #(
+        .ARRAY_COLS(ARRAY_COLS),
+        .ACC_WIDTH(ACC_WIDTH),
+        .OUT_WIDTH(DATA_WIDTH),
+        .REQUANT_EN(REQUANT_EN),
+        .REQUANT_SHIFT(REQUANT_SHIFT),
+        .RELU_EN(RELU_EN),
+        .OUT_BUS_WIDTH(M_AXIS_WIDTH)
+    ) requant_inst (
+        .data_in(flat_acc_out),
+        .data_out(requant_data_out)
+    );
+
+    // ----------------------------------------------------
     // 7. AXI Output Stream
     // ----------------------------------------------------
     axi_stream_output #(
         .M_AXIS_DATA_WIDTH(M_AXIS_WIDTH)
     ) axi_out_inst (
         .clk(clk), .rst(rst),
-        .internal_data(flat_acc_out), .internal_valid(internal_valid),
+        .internal_data(requant_data_out), .internal_valid(internal_valid),
         .internal_ready(internal_ready), .internal_last(internal_last),
         .m_axis_tdata(m_axis_tdata), .m_axis_tvalid(m_axis_tvalid),
         .m_axis_tready(m_axis_tready), .m_axis_tlast(m_axis_tlast)

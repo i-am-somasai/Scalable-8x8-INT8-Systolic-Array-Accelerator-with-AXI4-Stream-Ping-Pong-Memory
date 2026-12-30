@@ -5,12 +5,16 @@ module accelerator_tb #(
     parameter int ARRAY_COLS       = 8,
     parameter int DATA_WIDTH       = 8,
     parameter int ACC_WIDTH        = 32,
+    parameter int REQUANT_EN       = 0,
+    parameter int REQUANT_SHIFT    = 0,
+    parameter int RELU_EN          = 0,
     parameter int MAX_TRANSACTIONS = 2048,
     parameter int MAX_TILES        = 8192
 );
     localparam time CLK_PERIOD     = 10ns;
     localparam int AXIS_DATA_WIDTH = ARRAY_ROWS * DATA_WIDTH;
-    localparam int M_AXIS_WIDTH    = ARRAY_COLS * ACC_WIDTH;
+    localparam int OUT_ELEM_WIDTH  = (REQUANT_EN != 0) ? DATA_WIDTH : ACC_WIDTH;
+    localparam int M_AXIS_WIDTH    = ARRAY_COLS * OUT_ELEM_WIDTH;
 
     logic clk, rst;
 
@@ -28,7 +32,10 @@ module accelerator_tb #(
         .ARRAY_ROWS(ARRAY_ROWS),
         .ARRAY_COLS(ARRAY_COLS),
         .DATA_WIDTH(DATA_WIDTH),
-        .ACC_WIDTH(ACC_WIDTH)
+        .ACC_WIDTH(ACC_WIDTH),
+        .REQUANT_EN(REQUANT_EN),
+        .REQUANT_SHIFT(REQUANT_SHIFT),
+        .RELU_EN(RELU_EN)
     ) dut (.*);
 
     initial begin
@@ -231,7 +238,10 @@ module accelerator_tb #(
                         end while (!(m_axis_tvalid && m_axis_tready));
 
                         for (int c = ARRAY_COLS - 1; c >= 0; c--) begin
-                            $fwrite(fd_out, "%08x", m_axis_tdata[c*ACC_WIDTH +: ACC_WIDTH]);
+                            if (REQUANT_EN != 0)
+                                $fwrite(fd_out, "%02x", m_axis_tdata[c*OUT_ELEM_WIDTH +: OUT_ELEM_WIDTH]);
+                            else
+                                $fwrite(fd_out, "%08x", m_axis_tdata[c*OUT_ELEM_WIDTH +: OUT_ELEM_WIDTH]);
                         end
                         $fwrite(fd_out, "\n");
 

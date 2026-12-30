@@ -39,6 +39,7 @@ read_verilog -sv rtl/memory/buffer_controller.sv
 read_verilog -sv rtl/control/array_feeder.sv
 read_verilog -sv rtl/control/accelerator_controller.sv
 read_verilog -sv rtl/axi/axi_stream_input.sv
+read_verilog -sv rtl/axi/output_requant.sv
 read_verilog -sv rtl/axi/axi_stream_output.sv
 read_verilog -sv rtl/top/systolic_accelerator_top.sv
 

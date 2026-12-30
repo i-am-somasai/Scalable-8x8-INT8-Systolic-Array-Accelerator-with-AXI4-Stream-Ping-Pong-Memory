@@ -50,6 +50,7 @@ s_axis (64-bit) ------>|   axi_stream_input     |
 |---|---|
 | `systolic_accelerator_top` | Structural top wrapper, square parameter check, `rd_phase` alignment |
 | `axi_stream_input` | AXI4-Stream slave receiver for A^T then B tiles, no skid buffer |
+| `output_requant` | Optional post-drain shift/round/ReLU/saturate stage (off by default) |
 | `axi_stream_output` | AXI4-Stream master transmitter with 2-entry output skid buffer |
 | `buffer_controller` | Decoupled `load_ptr` and `compute_ptr` bank valid/last handshake |
 | `ping_pong_buffer` | Dual-bank synchronous memory for tile overlap |
@@ -112,7 +113,7 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 ## Limitations and future work
 
 - `axi_stream_input` has no input skid buffer, unlike `axi_stream_output`.
-- Output words leave as raw INT32 sums with no hardware quantization, saturation, or ReLU stage.
+- Output words leave as raw INT32 sums by default; optional hardware shift/round/saturation/ReLU (`output_requant`, `REQUANT_EN=1`) is available at elaboration time (shift-only, no runtime control registers).
 - Only square arrays are supported (`ARRAY_ROWS == ARRAY_COLS`).
 - Multi-corner STA (`ss`/`ff`), GDS/LVS, compiled SRAM macros for `ping_pong_buffer`, and FPGA flow files remain future work.
 
@@ -135,7 +136,7 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 │                                  # openroad_utilization.txt, sta_setup.rpt, synth_stats.txt
 ├── rtl/
 │   ├── array/                     # systolic_array.sv, systolic_array_2x2.sv
-│   ├── axi/                       # axi_stream_input.sv, axi_stream_output.sv
+│   ├── axi/                       # axi_stream_input.sv, axi_stream_output.sv, output_requant.sv
 │   ├── control/                   # accelerator_controller.sv, array_feeder.sv
 │   ├── memory/                    # buffer_controller.sv, ping_pong_buffer.sv
 │   ├── pe/                        # systolic_pe.sv
