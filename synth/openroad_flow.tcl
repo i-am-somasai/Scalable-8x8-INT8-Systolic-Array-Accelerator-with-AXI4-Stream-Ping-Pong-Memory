@@ -130,7 +130,7 @@ set_propagated_clock [all_clocks]
 repair_clock_nets
 detailed_placement
 estimate_parasitics -placement
-repair_timing -setup -hold
+repair_timing -setup -hold -hold_margin 0.10
 detailed_placement
 estimate_parasitics -placement
 puts "Post-CTS Area/Timing:"
