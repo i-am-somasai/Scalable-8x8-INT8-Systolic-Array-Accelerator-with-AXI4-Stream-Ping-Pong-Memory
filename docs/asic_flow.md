@@ -12,12 +12,12 @@ Every metric below comes directly from the committed report files in `reports/`:
 | Synthesized standard-cell area | `592,694.69 um^2` (`24.52%` sequential) | `reports/synth_stats.txt` |
 | Pre-route unbuffered slack (diagnostic only) | `-321.160 ns` (`-321.16 ns` WNS, unbuffered netlist) | `reports/sta_setup.rpt` |
 | Die dimensions | `1,167.65 x 1,167.65 um` (`~1.36 mm^2`) | `reports/openroad_utilization.txt` |
-| Post-route standard-cell area | `670,131 um^2` (`51%` utilization) | `reports/openroad_utilization.txt` |
-| Detailed route wirelength and vias | `1,730,810 um`, `498,385` vias | `reports/openroad_utilization.txt` |
+| Post-route standard-cell area | `709,389 um^2` (`54%` utilization) | `reports/openroad_utilization.txt` |
+| Detailed route wirelength and vias | `1,794,736 um`, `515,355` vias | `reports/openroad_utilization.txt` |
 | Detailed route DRC violations | `0` violations | `reports/openroad_drc.rpt`, `reports/openroad_utilization.txt` |
-| OpenRCX extracted parasitics | `71,870` nets, `352,366` rsegs, `581,606` ccs | `reports/openroad_utilization.txt` |
-| Post-route worst setup slack (`tt_025C_1v80` only) | `+0.293 ns` (no setup violations, `TNS = 0.00 ns`) | `reports/openroad_setup.rpt`, `reports/openroad_wns.rpt`, `reports/openroad_utilization.txt` |
-| Post-route worst hold slack (`tt_025C_1v80` only) | `+0.001 ns` (effectively zero margin; not signed off) | `reports/openroad_hold.rpt`, `reports/openroad_whs.rpt` |
+| OpenRCX extracted parasitics | `75,792` nets, `360,712` rsegs, `607,006` ccs | `reports/openroad_utilization.txt` |
+| Post-route worst setup slack (`tt_025C_1v80` only) | `+0.284 ns` (no setup violations, `TNS = 0.00 ns`) | `reports/openroad_setup.rpt`, `reports/openroad_wns.rpt`, `reports/openroad_utilization.txt` |
+| Post-route worst hold slack (`tt_025C_1v80` only) | `+0.102 ns` (`-hold_margin 0.10`; typical corner only, not signed off) | `reports/openroad_hold.rpt`, `reports/openroad_whs.rpt` |
 | Post-route power estimate (`tt_025C_1v80`, 100 MHz) | `46.0 mW` (`56.4%` sequential, `41.7%` clock, `1.9%` combinational) | `reports/openroad_power.rpt` |
 
 ## Synthesis (`synth/synth.tcl`)
@@ -39,9 +39,9 @@ Running `sta synth/sta.tcl` directly on the unbuffered Yosys netlist is a pre-ro
 1. Floorplan and tracks: 45% initial utilization (`1.0` aspect ratio, `10 um` core margin, `unithd` site), giving a `1,167.65 x 1,167.65 um` die.
 2. Pin placement, tap cells, endcaps, and PDN: Places I/O pins on `met2`/`met3`, inserts tap and decap cells, and builds the `met1`/`met4`/`met5` power grid (`VDD`/`VSS`).
 3. Tie cells, buffer repair, and placement: Inserts `sky130_fd_sc_hd__conb_1` tie cells, runs `repair_design` (buffering the high-fanout `array_drain` and skid control nets), and runs timing- and routability-driven global and detailed placement (`49%` utilization).
-4. Clock tree synthesis and repair: Builds the clock tree with `sky130_fd_sc_hd__clkbuf_{1,2,4,8}`, propagates clocks, and runs setup/hold `repair_timing` (`51%` utilization).
-5. Global/detailed routing, OpenRCX extraction, and STA: Routes on `met1`-`met5` with `0` DRC violations, extracts parasitics with `rules.openrcx.sky130A.nom.magic` to `openroad/route.spef`, and writes post-route `route.def`, `route.v`, and the summary reports in `reports/`. Total measured runtime on 4 threads was `48m52.927s`.
+4. Clock tree synthesis and repair: Builds the clock tree with `sky130_fd_sc_hd__clkbuf_{1,2,4,8}`, propagates clocks, and runs setup/hold `repair_timing -setup -hold -hold_margin 0.10` (`4,620` hold buffers inserted, raising utilization from `49%` to `54%`, vs `698` hold buffers / `51%` without `-hold_margin`).
+5. Global/detailed routing, OpenRCX extraction, and STA: Routes on `met1`-`met5` with `0` DRC violations, extracts parasitics with `rules.openrcx.sky130A.nom.magic` to `openroad/route.spef`, and writes post-route `route.def`, `route.v`, and the summary reports in `reports/`. Total measured runtime on 4 threads was `46m52.579s`.
 
 ## Scope and missing checks
 
-Post-route timing (`+0.293 ns` setup slack, `+0.001 ns` hold slack) and power (`46.0 mW` estimate) are evaluated at the **typical corner only** (`tt_025C_1v80`). The `+0.001 ns` hold margin is effectively zero and is not signed off (`reports/openroad_whs.rpt` rounds this to `0.00`). Slow (`ss`) and fast (`ff`) PVT corners, Magic GDS/DRC, Netgen LVS, IR drop, and FPGA synthesis/implementation were not run.
+Post-route timing (`+0.284 ns` setup slack, `+0.102 ns` hold slack) and power (`46.0 mW` estimate) are evaluated at the **typical corner only** (`tt_025C_1v80`). Slow (`ss`) and fast (`ff`) PVT corners, Magic GDS/DRC, Netgen LVS, IR drop, and FPGA synthesis/implementation were not run.

@@ -60,7 +60,7 @@ The accelerator splits bus interfacing, double-buffered tile storage, control, i
 
 ### Array size (8x8 default)
 
-An 8x8 grid contains 64 PEs and gives 64 MACs/cycle peak compute density while keeping standard-cell area small enough to place and route on SKY130 at 100 MHz (`670,131 um^2` post-route standard-cell area at 51% utilization in a roughly `1.36 mm^2` die). Larger arrays increase peak throughput per tile boundary at the cost of routing area and lower utilization on matrices smaller than the array width; parameters allow scaling cleanly across verified square sizes (`4x4`, `8x8`, `16x16`, `21x21`).
+An 8x8 grid contains 64 PEs and gives 64 MACs/cycle peak compute density while keeping standard-cell area small enough to place and route on SKY130 at 100 MHz (`709,389 um^2` post-route standard-cell area at 54% utilization in a roughly `1.36 mm^2` die). Larger arrays increase peak throughput per tile boundary at the cost of routing area and lower utilization on matrices smaller than the array width; parameters allow scaling cleanly across verified square sizes (`4x4`, `8x8`, `16x16`, `21x21`).
 
 ### Arithmetic format (signed INT8 to INT32)
 
