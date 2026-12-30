@@ -1,6 +1,6 @@
 # Verification
 
-Verification uses six unit testbenches under `make test`, a full system AXI4-Stream testbench (`tb/accelerator_tb.sv`), a Python golden model with a pure-Python fallback, and Verilator runtime checks (`--assert --coverage`). Local results were run with `Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, and `numpy 2.5.5`; CI runs `make lint`, `make test`, `make sim`, and `make synth` using Ubuntu's apt-packaged tool versions.
+Verification uses seven unit testbenches under `make test`, a full system AXI4-Stream testbench (`tb/accelerator_tb.sv`, plus `make sim-requant` for the optional INT8 output scaling mode), a Python golden model with a pure-Python fallback, and Verilator runtime checks (`--assert --coverage`). Local results were run with `Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, and `numpy 2.5.5`; CI runs `make lint`, `make test`, `make sim`, and `make synth` using Ubuntu's apt-packaged tool versions.
 
 ## Python golden model
 
@@ -29,7 +29,7 @@ Verification uses six unit testbenches under `make test`, a full system AXI4-Str
 
 ## Unit and system testbenches
 
-`make test` builds and runs six Icarus Verilog unit testbenches:
+`make test` builds and runs seven Icarus Verilog unit testbenches:
 
 - `tb/pe_tb.sv`: Positive, negative, boundary INT8 MACs, `clear`, stall (`en = 0`), and `drain`.
 - `tb/systolic_array_2x2_tb.sv`: 2x2 skewed wavefront stimulus and row-by-row drain check.
@@ -37,6 +37,9 @@ Verification uses six unit testbenches under `make test`, a full system AXI4-Str
 - `tb/ping_pong_tb.sv`: Dual-bank load/compute overlap and `is_last` flag propagation (exits non-zero on failure).
 - `tb/axi_stream_tb.sv`: Input FSM loading (`load_done`/`load_is_last`) and output 2-entry skid buffer backpressure and `TLAST` flush.
 - `tb/array_feeder_tb.sv`: Triangular skew (`0..7` cycles) and stall behavior across `array_feeder`.
+- `tb/output_requant_tb.sv`: Bypass mode (`REQUANT_EN=0`), exact `-128`/`127` bounds, saturation, rounding ties, `INT32_MAX` non-wrapping, and `RELU_EN`.
+
+`make sim-requant` runs `tb/accelerator_tb.sv` with `REQUANT_EN=1` (configurable `REQUANT_SHIFT` and `RELU_EN`) and checks packed INT8 output rows against `python/generate_vectors.py --requant-en` and `python/compare_results.py --pack-width 8`.
 
 `tb/accelerator_tb.sv` is parameterized (`ARRAY_ROWS`, `ARRAY_COLS`) and tested at `4x4`, `8x8`, `16x16`, and `21x21`. It runs three mid-flight synchronous reset checks (mid-`LOAD_A`, mid-`COMPUTE`, and mid-`DRAIN`, checking that `m_axis_tvalid` remains low afterward), then drives all 1,008 transactions with randomized `s_axis_tvalid` bubbles, inter-tile pauses, and `m_axis_tready` backpressure.
 

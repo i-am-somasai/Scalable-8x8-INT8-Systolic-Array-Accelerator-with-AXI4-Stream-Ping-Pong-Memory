@@ -8,7 +8,7 @@ An output-stationary INT8 matrix-multiplication accelerator in SystemVerilog wit
 
 | Check | Outcome |
 |---|---|
-| RTL tests (`Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, `numpy 2.5.5`) | 6/6 unit testbenches and 1,008 transactions (2,552 K-tiles) passed with 0 mismatches |
+| RTL tests (`Icarus Verilog 14.0`, `Verilator 5.055`, `Python 3.14.9`, `numpy 2.5.5`) | 7/7 unit testbenches and 1,008 transactions (2,552 K-tiles) passed with 0 mismatches |
 | Assertions and coverage (`Verilator --assert --coverage`) | 7 `assert property` checks active (0 failures), 5/5 `cover property` points hit |
 | SKY130 synthesis (`Yosys 0.71+77`, `sky130_fd_sc_hd__tt_025C_1v80`) | 69,793 cells, 592,694.69 um^2 standard-cell area, 0 latches (memories as flip-flops) |
 | Post-route timing at 100 MHz (typical corner only, `tt_025C_1v80`) | Worst setup slack +0.284 ns, worst hold slack +0.102 ns (`-hold_margin 0.10`; typical corner only, not signed off), 709,389 um^2 at 54% utilization, ~46.0 mW power estimate |
@@ -115,7 +115,7 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 - `axi_stream_input` has no input skid buffer, unlike `axi_stream_output`.
 - Output words leave as raw INT32 sums by default; optional hardware shift/round/saturation/ReLU (`output_requant`, `REQUANT_EN=1`) is available at elaboration time (shift-only, no runtime control registers).
 - Only square arrays are supported (`ARRAY_ROWS == ARRAY_COLS`).
-- Multi-corner STA (`ss`/`ff`), GDS/LVS, compiled SRAM macros for `ping_pong_buffer`, and FPGA flow files remain future work.
+- Multi-corner STA (`ss`/`ff`), GDS/LVS, and FPGA flow files remain future work. (SRAM macro replacement for `ping_pong_buffer` was evaluated and **not** recommended at 8x8; see [docs/sram_feasibility.md](docs/sram_feasibility.md).)
 
 ## Repository structure
 
@@ -129,7 +129,8 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 ├── requirements.txt
 ├── docs/                          # README, architecture, asic_flow, axi4_stream, build_and_run,
 │                                  # limitations_and_future_work, module_documentation,
-│                                  # ping_pong_buffer, systolic_dataflow, verification
+│                                  # ping_pong_buffer, sram_feasibility, systolic_dataflow,
+│                                  # verification
 ├── openroad/.gitkeep
 ├── python/                        # compare_results.py, generate_vectors.py, golden_model.py
 ├── reports/                       # openroad_{drc,hold,power,setup,whs,wns}.rpt,
@@ -143,8 +144,9 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 │   └── top/                       # systolic_accelerator_top.sv
 ├── scripts/regress.sh
 ├── synth/                         # constraints.sdc, openroad_flow.tcl, sta.tcl, synth.tcl
-├── tb/                            # accelerator_tb, array_feeder_tb, axi_stream_tb, pe_tb,
-│                                  # ping_pong_tb, systolic_array_2x2_tb, systolic_array_tb
+├── tb/                            # accelerator_tb, array_feeder_tb, axi_stream_tb,
+│                                  # output_requant_tb, pe_tb, ping_pong_tb,
+│                                  # systolic_array_2x2_tb, systolic_array_tb
 └── verification/golden_vectors/   # A.hex, B.hex, C_exp.hex, K_tiles.hex
 ```
 
@@ -159,6 +161,7 @@ See [docs/build_and_run.md](docs/build_and_run.md) and [docs/asic_flow.md](docs/
 - [docs/verification.md](docs/verification.md) - Golden model, unit/system testbenches, assertions, and cover properties
 - [docs/build_and_run.md](docs/build_and_run.md) - Toolchain, simulation targets, and ASIC scripts
 - [docs/asic_flow.md](docs/asic_flow.md) - SKY130 synthesis, pre-route diagnostic STA, and OpenROAD P&R results
+- [docs/sram_feasibility.md](docs/sram_feasibility.md) - SKY130 SRAM macro feasibility study for `ping_pong_buffer`
 - [docs/limitations_and_future_work.md](docs/limitations_and_future_work.md) - Hardware limits and missing checks
 
 ## License

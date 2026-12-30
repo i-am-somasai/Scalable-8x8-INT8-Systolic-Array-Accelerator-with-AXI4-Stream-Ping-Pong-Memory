@@ -36,6 +36,11 @@ jobs:
       - name: Run Simulation
         run: make sim
 
+      - name: Run Requantized Simulation
+        run: |
+          make sim-requant RELU_EN=0
+          make sim-requant RELU_EN=1
+
   synthesize:
     runs-on: ubuntu-latest
     steps:

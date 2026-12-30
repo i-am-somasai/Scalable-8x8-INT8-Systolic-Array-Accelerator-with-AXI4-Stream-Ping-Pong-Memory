@@ -18,4 +18,5 @@ Technical documentation for the parameterized INT8 output-stationary systolic ar
 ## Physical design and limits
 
 - [ASIC synthesis and physical design](asic_flow.md) - SKY130 Yosys synthesis, pre-route diagnostic STA, OpenROAD P&R, OpenRCX extraction, and report index
+- [SRAM macro feasibility study](sram_feasibility.md) - Area, port, timing, and flow evaluation of SKY130 SRAM macros for `ping_pong_buffer`
 - [Limitations and future work](limitations_and_future_work.md) - Known hardware limits, missing checks, and future extensions

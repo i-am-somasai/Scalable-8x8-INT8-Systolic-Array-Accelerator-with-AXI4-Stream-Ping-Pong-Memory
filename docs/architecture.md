@@ -54,7 +54,8 @@ The accelerator splits bus interfacing, double-buffered tile storage, control, i
 6. `array_feeder.sv`: Instantiated twice (`feeder_a` and `feeder_b`) to delay lane `i` by `i` cycles (`0..N-1`) under `array_en`.
 7. `systolic_array.sv`: Builds the parameterized `ARRAY_ROWS x ARRAY_COLS` PE grid (`4x4`, `8x8`, `16x16`, and `21x21` verified in simulation). There is no output de-skew stage because accumulators drain one full row per cycle.
 8. `systolic_pe.sv`: Leaf MAC cell holding an 8-bit signed multiplier feeding a 32-bit signed accumulator register (`acc_out`) with synchronous clear and vertical drain shifting.
-9. `axi_stream_output.sv`: Wraps the drain bus in a 2-entry skid buffer (`data_reg` and `skid_data_reg`) so downstream `m_axis_tready` stalls never drop a drained row.
+9. `output_requant.sv`: Optional combinational post-drain scaling stage (`REQUANT_EN = 0` by default for zero added logic). When enabled (`REQUANT_EN = 1`), it applies shift-only round-half-up scaling, optional ReLU (`RELU_EN`), and signed saturation to INT8, narrowing `M_AXIS_WIDTH` to `64` bits at 8x8.
+10. `axi_stream_output.sv`: Wraps the drain bus in a 2-entry skid buffer (`data_reg` and `skid_data_reg`) so downstream `m_axis_tready` stalls never drop a drained row.
 
 ## Design choices
 
@@ -64,7 +65,7 @@ An 8x8 grid contains 64 PEs and gives 64 MACs/cycle peak compute density while k
 
 ### Arithmetic format (signed INT8 to INT32)
 
-Signed 8-bit operands cut multiplier hardware cost compared with 16-bit integer or floating-point units. Each `INT8 x INT8` product fits in 16 signed bits and accumulates into a 32-bit signed register, avoiding intermediate overflow across multi-K tiles up to 131,071 consecutive worst-case `(-128)*(-128)` products. Outputs leave the array as raw 32-bit signed integers with no quantization, saturation, or ReLU logic in hardware.
+Signed 8-bit operands cut multiplier hardware cost compared with 16-bit integer or floating-point units. Each `INT8 x INT8` product fits in 16 signed bits and accumulates into a 32-bit signed register, avoiding intermediate overflow across multi-K tiles up to 131,071 consecutive worst-case `(-128)*(-128)` products. Outputs leave the array as raw 32-bit signed integers by default (`REQUANT_EN = 0`); enabling `output_requant` (`REQUANT_EN = 1`) scales, optionally applies ReLU, and saturates outputs to signed INT8 (`64` bits wide at 8x8).
 
 ### Output-stationary dataflow
 
