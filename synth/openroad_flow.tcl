@@ -46,6 +46,22 @@ read_lef $cell_lef
 read_liberty $lib_file
 read_verilog synth_netlist.v
 link_design $DESIGN_NAME
+# Fail early if any top-level port was severed during netlist import.
+set _block [ord::get_db_block]
+set _disc 0
+set _ports 0
+foreach _bt [$_block getBTerms] {
+    incr _ports
+    set _net [$_bt getNet]
+    if {$_net eq "NULL" || [llength [$_net getITerms]] == 0} {
+        puts stderr "ERROR: Disconnected top-level port: [$_bt getName]"
+        incr _disc
+    }
+}
+puts "Top-level port check: $_ports ports, $_disc disconnected."
+if {$_disc > 0} {
+    exit 1
+}
 read_sdc synth/constraints.sdc
 
 set drc_excl_file "$pdk_dir/libs.tech/openlane/sky130_fd_sc_hd/drc_exclude.cells"
