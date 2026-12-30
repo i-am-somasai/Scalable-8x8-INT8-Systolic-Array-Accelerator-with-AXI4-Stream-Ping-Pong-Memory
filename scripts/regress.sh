@@ -27,6 +27,7 @@ RTL_SRCS=(
     rtl/control/array_feeder.sv
     rtl/control/accelerator_controller.sv
     rtl/axi/axi_stream_input.sv
+    rtl/axi/output_requant.sv
     rtl/axi/axi_stream_output.sv
     rtl/top/systolic_accelerator_top.sv
 )
