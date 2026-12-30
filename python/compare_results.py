@@ -1,3 +1,4 @@
+import argparse
 import sys
 import os
 
@@ -17,17 +18,26 @@ def read_hex(filename, pack_width):
                 if pack_width == 32:
                     if val >= (1 << 31):
                         val -= (1 << 32)
+                elif pack_width == 8:
+                    if val >= (1 << 7):
+                        val -= (1 << 8)
                 row.append(val)
             lines.append(row)
     return lines
 
 if __name__ == "__main__":
-    if not os.path.exists("verification/test_vectors/C_rtl.hex"):
-        print("ERROR: C_rtl.hex not found.")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exp", default="verification/test_vectors/C_exp.hex")
+    parser.add_argument("--rtl", default="verification/test_vectors/C_rtl.hex")
+    parser.add_argument("--pack-width", type=int, default=32, choices=[8, 32])
+    args = parser.parse_args()
+
+    if not os.path.exists(args.rtl):
+        print(f"ERROR: {args.rtl} not found.")
         sys.exit(1)
-        
-    exp = read_hex("verification/test_vectors/C_exp.hex", 32)
-    rtl = read_hex("verification/test_vectors/C_rtl.hex", 32)
+
+    exp = read_hex(args.exp, args.pack_width)
+    rtl = read_hex(args.rtl, args.pack_width)
     
     if len(exp) != len(rtl):
         print(f"ERROR: Row count mismatch. Expected {len(exp)}, got {len(rtl)}")
