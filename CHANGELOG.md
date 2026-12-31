@@ -4,6 +4,10 @@ All notable changes to this repository are documented here in [Keep a Changelog]
 
 ## [Unreleased]
 
+## [v1.2.0] - 2026-12-30
+
+> **Note:** Results published with `v1.0` to `v1.1.0` (post-route area, timing, power, DRC, and earlier LVS) were measured on a netlist where `s_axis_tdata[0..63]` were disconnected and are superseded by `v1.2.0`.
+
 ### Added
 - `synth/sta_corners.tcl`: Multi-corner STA script reading `openroad/route_pre_fill.odb` for `tt_025C_1v80`, `ss_100C_1v60`, and `ff_n40C_1v95`.
 - `synth/gds_lvs.sh`, `synth/magic_gds_drc_ext.tcl`, and `synth/netgen_lvs.tcl`: Magic GDS stream-out, `drc(full)`, LVS SPICE extraction, and Netgen LVS scripts.
@@ -43,7 +47,7 @@ Merged PR #1 (`b97f006`).
 - `rtl/pe/systolic_pe.sv`: Removed debug `became X` display block.
 - Aligned tool-version, CI, and hold-margin wording across docs.
 
-## [v1.0] - 2026-12-29
+## [v1.0] - 2026-11-27
 
 Tagged at `88f529e`.
 
