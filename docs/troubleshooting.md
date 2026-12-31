@@ -36,3 +36,8 @@ Common setup and tool issues encountered when running this repository, with caus
 
 - **Cause:** Submodule feedthrough `assign`s (`wr_data_a/b = s_axis_tdata` in `axi_stream_input`) triggered disconnected top-level ports in OpenROAD `v2.0-17598`, even causing a false LVS match because both `route.def` and `route_pwr.v` inherited the broken DB.
 - **Fix:** Already fixed in `synth/synth.tcl` (`flatten` after `stat -liberty`) and guarded by the Stage 0 OpenDB port check in `synth/openroad_flow.tcl` (commit `ddf05ee`).
+
+## `scripts/regress.sh` fails after running `make sim-requant`
+
+- **Cause:** `make sim-requant` overwrites `verification/test_vectors/C_exp.hex` with 8-bit packed outputs, which mismatch the default 32-bit `accelerator_tb` run if reused.
+- **Fix:** `scripts/regress.sh` now regenerates default vectors with `python3 python/generate_vectors.py` before running.

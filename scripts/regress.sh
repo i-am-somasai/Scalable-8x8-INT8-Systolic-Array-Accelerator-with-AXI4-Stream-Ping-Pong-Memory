@@ -9,15 +9,8 @@ if [ -f "$HOME/oss-cad-suite/environment" ]; then
     source "$HOME/oss-cad-suite/environment"
 fi
 
-if [ ! -f verification/test_vectors/A.hex ]; then
-    if [ -f verification/golden_vectors/A.hex ]; then
-        mkdir -p verification/test_vectors
-        cp verification/golden_vectors/*.hex verification/test_vectors/
-    else
-        echo "ERROR: No test vectors found in verification/test_vectors or verification/golden_vectors" >&2
-        exit 1
-    fi
-fi
+mkdir -p verification/test_vectors
+python3 python/generate_vectors.py
 
 RTL_SRCS=(
     rtl/pe/systolic_pe.sv
