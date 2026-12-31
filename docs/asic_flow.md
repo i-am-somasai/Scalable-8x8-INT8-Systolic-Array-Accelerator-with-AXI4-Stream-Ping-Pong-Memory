@@ -4,6 +4,8 @@ This design was synthesized and routed on the SKY130 high-density standard-cell 
 
 ## Summary of measured numbers
 
+> **Note:** Results published with `v1.0` to `v1.1.0` (post-route area, timing, power, DRC, and earlier LVS) were measured on a netlist where `s_axis_tdata[0..63]` were disconnected and are superseded by `v1.2.0`.
+
 Every metric below comes directly from the committed report files in `reports/`:
 
 | Metric | Value | Source file |
